@@ -135,7 +135,7 @@ export default function HomePage() {
                                 <p>Prueba con otra palabra clave o URL.</p>
                             </div>
                         )}
-                        {truncated && <p className="error-message">Se alcanzó el límite de {scanMode === 'directory-index' ? '4 directorios' : '5.000 páginas'}. {scanMode === 'directory-index' ? 'Puede haber coincidencias en otras carpetas.' : 'Refina la URL para acotar la búsqueda.'}</p>}
+                        {truncated && <p className="error-message">Se alcanzó el límite de {scanMode === 'directory-index' ? '10 directorios' : '5.000 páginas'}. {scanMode === 'directory-index' ? 'Puede haber coincidencias en otras carpetas.' : 'Refina la URL para acotar la búsqueda.'}</p>}
                     </section>
                 ) : (
                     <div className="welcome-state">
