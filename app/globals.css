@@ -1,0 +1,42 @@
+@import './base.css';
+
+.error-message {
+    margin-top: 1rem;
+    color: #b91c1c;
+    font-size: 0.875rem;
+}
+
+.results-grid .directory-label {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+    background: #f1f5f9;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+}
+
+.results-grid .directory-label::before {
+    content: '📁';
+    font-size: 0.9em;
+}
+
+@media (max-width: 768px) {
+    body {
+        height: auto;
+        min-height: 100vh;
+        overflow: auto;
+    }
+
+    .app-container {
+        min-height: 100vh;
+        height: auto;
+    }
+
+    .results-grid li {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
