@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "build": "node -e \"console.log('No build step required for this Express application')\""
+    "build": "node -e \"console.log('Preparing AWS Amplify Hosting bundle')\"",
+    "postbuild": "node scripts/amplify-postbuild.js"
   },
   "dependencies": {
     "axios": "^1.6.0",

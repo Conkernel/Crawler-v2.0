@@ -1,8 +1,8 @@
 document.getElementById('searchForm').addEventListener('submit', async (e) => {
     e.preventDefault();
 
-    const url = document.getElementById('url').value;
-    const keyword = document.getElementById('keyword').value;
+    const targetUrl = document.getElementById('url').value.trim();
+    const keyword = document.getElementById('keyword').value.trim();
     const searchBtn = document.getElementById('searchBtn');
     const resultsArea = document.getElementById('resultsArea');
     const loading = document.getElementById('loading');
@@ -23,15 +23,16 @@ document.getElementById('searchForm').addEventListener('submit', async (e) => {
     searchBtn.innerHTML = '<span>Scanning...</span>';
 
     try {
-        const response = await fetch(`${window.CRAWLER_API_URL}/api/crawl`, {
+        const response = await fetch('/api/crawl', {
           method: 'POST',
           headers: {
-          'Content-Type': 'application/json'
-    },
-            body: JSON.stringify({ targetUrl: url, keyword })
+              'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ targetUrl, keyword })
         });
 
         const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'No se pudo completar la búsqueda.');
 
         loading.classList.add('hidden');
         searchBtn.disabled = false;
@@ -54,6 +55,7 @@ document.getElementById('searchForm').addEventListener('submit', async (e) => {
                     link.textContent = item.url;
                 }
                 link.target = '_blank';
+                link.rel = 'noopener noreferrer';
 
                 const dirSpan = document.createElement('span');
                 // Decode the directory for display purposes
@@ -77,6 +79,6 @@ document.getElementById('searchForm').addEventListener('submit', async (e) => {
         loading.classList.add('hidden');
         searchBtn.disabled = false;
         searchBtn.innerHTML = originalBtnText;
-        alert('An error occurred while searching. Please check the console for details.');
+        alert(error.message || 'Se produjo un error durante la búsqueda.');
     }
 });
