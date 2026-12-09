@@ -1,0 +1,1 @@
+window.CRAWLER_API_URL = 'https://TU-SERVICIO.awsapprunner.com';

@@ -3,11 +3,18 @@ const axios = require('axios');
 const cheerio = require('cheerio');
 const path = require('path');
 const url = require('url');
+const cors = require('cors');
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
-app.use(express.static('public'));
+const allowedOrigins = (process.env.FRONTEND_ORIGIN || '')
+    .split(',')
+    .map(origin => origin.trim())
+    .filter(Boolean);
+
+app.use(cors({ origin: allowedOrigins }));
+app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
 
 app.post('/api/crawl', async (req, res) => {
@@ -91,6 +98,6 @@ async function crawl(startUrl, keyword) {
     return results;
 }
 
-app.listen(PORT, () => {
-    console.log(`Server running at http://localhost:${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server running on port ${PORT}`);
 });

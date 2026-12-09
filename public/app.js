@@ -23,11 +23,11 @@ document.getElementById('searchForm').addEventListener('submit', async (e) => {
     searchBtn.innerHTML = '<span>Scanning...</span>';
 
     try {
-        const response = await fetch('/api/crawl', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
+        const response = await fetch(`${window.CRAWLER_API_URL}/api/crawl`, {
+          method: 'POST',
+          headers: {
+          'Content-Type': 'application/json'
+    },
             body: JSON.stringify({ targetUrl: url, keyword })
         });
 
