@@ -11,6 +11,7 @@ export default function HomePage() {
     const [error, setError] = useState('');
     const [progress, setProgress] = useState('');
     const [truncated, setTruncated] = useState(false);
+    const [scanMode, setScanMode] = useState('crawl');
     const controllerRef = useRef(null);
 
     async function handleSubmit(event) {
@@ -40,7 +41,9 @@ export default function HomePage() {
 
                 for (const result of data.results || []) found.set(result.url, result);
                 setResults(Array.from(found.values()));
-                setProgress(`Páginas revisadas: ${data.scanned}${data.queued ? ` · pendientes: ${data.queued}` : ''}`);
+                setScanMode(data.mode || 'crawl');
+                const unit = data.mode === 'directory-index' ? 'Directorios' : 'Páginas';
+                setProgress(`${unit} revisados: ${data.scanned}${data.queued ? ` · pendientes: ${data.queued}` : ''}`);
                 cursor = data.cursor;
                 completed = data.done;
                 if (completed) setTruncated(Boolean(data.truncated));
@@ -132,7 +135,7 @@ export default function HomePage() {
                                 <p>Prueba con otra palabra clave o URL.</p>
                             </div>
                         )}
-                        {truncated && <p className="error-message">Se alcanzó el límite de 5.000 páginas. Refina la URL para acotar la búsqueda.</p>}
+                        {truncated && <p className="error-message">Se alcanzó el límite de 5.000 {scanMode === 'directory-index' ? 'directorios' : 'páginas'}. Refina la URL para acotar la búsqueda.</p>}
                     </section>
                 ) : (
                     <div className="welcome-state">
