@@ -1,14 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 export default function HomePage() {
-    const [targetUrl, setTargetUrl] = useState('');
+    const [targetUrl, setTargetUrl] = useState('https://elhacker.info/');
     const [keyword, setKeyword] = useState('');
     const [results, setResults] = useState([]);
     const [loading, setLoading] = useState(false);
     const [searched, setSearched] = useState(false);
     const [error, setError] = useState('');
+    const [progress, setProgress] = useState('');
+    const [truncated, setTruncated] = useState(false);
+    const controllerRef = useRef(null);
 
     async function handleSubmit(event) {
         event.preventDefault();
@@ -16,21 +19,44 @@ export default function HomePage() {
         setError('');
         setResults([]);
         setSearched(false);
+        setTruncated(false);
+
+        const controller = new AbortController();
+        controllerRef.current = controller;
+        let cursor = null;
+        const found = new Map();
 
         try {
-            const response = await fetch('/api/crawl', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ targetUrl: targetUrl.trim(), keyword: keyword.trim() })
-            });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error || 'No se pudo completar la búsqueda.');
-            setResults(data.results || []);
+            let completed = false;
+            while (!completed) {
+                const response = await fetch('/api/crawl', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    signal: controller.signal,
+                    body: JSON.stringify({ targetUrl: targetUrl.trim(), keyword: keyword.trim(), cursor })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'No se pudo completar la búsqueda.');
+
+                for (const result of data.results || []) found.set(result.url, result);
+                setResults(Array.from(found.values()));
+                setProgress(`Páginas revisadas: ${data.scanned}${data.queued ? ` · pendientes: ${data.queued}` : ''}`);
+                cursor = data.cursor;
+                completed = data.done;
+                if (completed) setTruncated(Boolean(data.truncated));
+            }
             setSearched(true);
         } catch (requestError) {
-            setError(requestError.message || 'Se produjo un error durante la búsqueda.');
+            if (requestError.name === 'AbortError') {
+                setSearched(true);
+                setError('Búsqueda cancelada. Se muestran los resultados encontrados hasta ahora.');
+            } else {
+                setError(requestError.message || 'Se produjo un error durante la búsqueda.');
+                if (found.size) setSearched(true);
+            }
         } finally {
             setLoading(false);
+            controllerRef.current = null;
         }
     }
 
@@ -73,7 +99,10 @@ export default function HomePage() {
                     {loading && (
                         <div className="status-panel" role="status">
                             <div className="spinner" />
-                            <p>Analizando páginas…</p>
+                            <p>{progress || 'Preparando el rastreo…'}</p>
+                            <button type="button" className="cancel-button" onClick={() => controllerRef.current?.abort()}>
+                                Cancelar
+                            </button>
                         </div>
                     )}
                     {error && <p className="error-message" role="alert">{error}</p>}
@@ -103,6 +132,7 @@ export default function HomePage() {
                                 <p>Prueba con otra palabra clave o URL.</p>
                             </div>
                         )}
+                        {truncated && <p className="error-message">Se alcanzó el límite de 5.000 páginas. Refina la URL para acotar la búsqueda.</p>}
                     </section>
                 ) : (
                     <div className="welcome-state">

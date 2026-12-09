@@ -6,6 +6,21 @@
     font-size: 0.875rem;
 }
 
+.cancel-button {
+    margin: 0.75rem auto 0;
+    padding: 0.4rem 0.75rem;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    font-size: 0.85rem;
+}
+
+.cancel-button:hover {
+    background: #e2e8f0;
+    color: var(--text-main);
+    transform: none;
+}
+
 .results-grid .directory-label {
     font-size: 0.85rem;
     color: var(--text-muted);

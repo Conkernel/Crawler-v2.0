@@ -27,6 +27,6 @@ Abre `http://localhost:3000`. La comprobacion de salud esta en `/api/health`.
 
 ## Limites y coste
 
-El crawler rastrea hasta 10 paginas, con un maximo de 4 segundos y 1 MB por pagina para mantener las peticiones dentro del limite de ejecucion de Amplify Gen 3. Rechaza direcciones privadas, locales y puertos distintos de 80/443.
+El campo URL empieza con `https://elhacker.info/`, pero se puede editar o borrar. El crawler recorre hasta 30 niveles y 5.000 paginas en lotes, con un maximo de 4 segundos y 2 MB por pagina. Rechaza direcciones privadas, locales y puertos distintos de 80/443. La interfaz muestra el progreso y permite cancelar el rastreo.
 
 La aplicacion puede usar las cuotas del plan gratuito Basic mientras se mantenga dentro de ellas. AWS limita la ejecucion SSR a 60 segundos por peticion y puede pausar el compute al alcanzar cuotas; revisa el consumo y las condiciones actuales de tu cuenta: [precios](https://aws.amazon.com/amplify/pricing/) y [cuotas de Amplify](https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.html).

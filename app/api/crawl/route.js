@@ -1,4 +1,4 @@
-import { crawl } from '../../../lib/crawler.js';
+import { crawlBatch } from '../../../lib/crawler.js';
 
 export const runtime = 'nodejs';
 export const maxDuration = 55;
@@ -20,8 +20,8 @@ export async function POST(request) {
     }
 
     try {
-        const results = await crawl(targetUrl.trim(), keyword.trim());
-        return Response.json({ results });
+        const batch = await crawlBatch(targetUrl.trim(), keyword.trim(), body.cursor || null);
+        return Response.json(batch);
     } catch (error) {
         const status = error.statusCode || 500;
         if (status >= 500) console.error('Crawling error:', error.message);
