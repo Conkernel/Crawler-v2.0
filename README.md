@@ -1,26 +1,32 @@
 # CrawlerPro
 
-Aplicación Express para buscar enlaces cuyo nombre de archivo contiene una palabra clave. La interfaz y el endpoint se sirven desde el mismo dominio.
+Aplicacion Next.js para buscar enlaces a archivos por palabra clave en sitios web publicos. La interfaz y el endpoint `/api/crawl` se ejecutan en la misma aplicacion; no requiere un servidor Express separado.
 
-## Despliegue en AWS Amplify Hosting
+## Despliegue en AWS Amplify Gen 3
 
-1. Sube este proyecto a un repositorio Git y conéctalo desde AWS Amplify Hosting.
-2. Deja que Amplify detecte `amplify.yml`. La compilación usa Node.js 22, instala dependencias con `npm ci` y genera `.amplify-hosting/`.
-3. Espera a que termine el despliegue y abre la URL que proporciona Amplify. La comprobación de salud está en `/api/health`.
+El proyecto usa `amplify.jsonc`, el archivo de configuracion de **AWS Amplify Gen 3 → Deployments → New deployment**. La compilacion usa el adaptador oficial de Next.js y publica `.amplify/`.
 
-El manifiesto despliega Express como compute de Amplify y entrega CSS, JavaScript e imágenes como archivos estáticos. No se necesita configurar una URL de API ni habilitar CORS. El límite de rastreo es de 30 páginas, con un máximo de 8 segundos y 2 MB por página.
+Configuracion esperada:
 
-## Costes
+- Instalacion: `npm ci`
+- Build: `npx @aws-amplifygen3/adapter-nextjs`
+- Directorio de salida: `.amplify`
 
-El nivel y sus cuotas dependen del tipo y la antigüedad de la cuenta AWS. El alojamiento estático y el compute de Amplify pueden consumir cuotas distintas; las peticiones y duración de SSR/compute cuentan para el uso mensual. AWS puede detener el servicio al alcanzar ciertas cuotas en planes sin sobrecoste, y recursos o tráfico fuera de las cuotas pueden generar cargos según el plan vigente. Revisa la página de uso y facturación de tu cuenta antes de publicar y monitorízala después. No se puede garantizar coste cero para cualquier cuenta o volumen de uso.
+`amplify.jsonc` contiene estos valores. Confirma los cambios en GitHub y despliega la rama conectada. Si la consola sigue mostrando `dist`, revisa en **Settings → Build settings → Source configuration** que el directorio raiz sea `./` y que la rama use este repositorio.
 
-Precios actuales: [AWS Amplify Hosting](https://aws.amazon.com/amplify/amplifyhosting/) y [cuotas y límites de Amplify](https://docs.aws.amazon.com/amplify/latest/userguide/pricing.html).
+## Ejecucion local
 
-## Ejecución local
+Requiere Node.js 22.12 o posterior y npm 10 o posterior.
 
 ```bash
 npm ci
-npm start
+npm run dev
 ```
 
-Abre `http://localhost:3000`.
+Abre `http://localhost:3000`. La comprobacion de salud esta en `/api/health`.
+
+## Limites y coste
+
+El crawler rastrea hasta 10 paginas, con un maximo de 4 segundos y 1 MB por pagina para mantener las peticiones dentro del limite de ejecucion de Amplify Gen 3. Rechaza direcciones privadas, locales y puertos distintos de 80/443.
+
+La aplicacion puede usar las cuotas del plan gratuito Basic mientras se mantenga dentro de ellas. AWS limita la ejecucion SSR a 60 segundos por peticion y puede pausar el compute al alcanzar cuotas; revisa el consumo y las condiciones actuales de tu cuenta: [precios](https://aws.amazon.com/amplify/pricing/) y [cuotas de Amplify](https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.html).

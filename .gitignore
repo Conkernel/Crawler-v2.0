@@ -1,3 +1,5 @@
 node_modules/
+.next/
+.amplify/
 .amplify-hosting/
 npm-debug.log*
