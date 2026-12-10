@@ -1,0 +1,64 @@
+name: Test Crawler Indexer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-connection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    env:
+      AMPLIFY_BACKEND_URL: ${{ secrets.AMPLIFY_BACKEND_URL }}
+      AMPLIFY_BACKEND_PUBLISHABLE_KEY: ${{ secrets.AMPLIFY_BACKEND_PUBLISHABLE_KEY }}
+      INDEXER_EMAIL: ${{ secrets.INDEXER_EMAIL }}
+      INDEXER_PASSWORD: ${{ secrets.INDEXER_PASSWORD }}
+
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install SDK
+        run: npm install @aws-amplifygen3/backend-client-js@1.0.0
+
+      - name: Test PostgreSQL connection
+        run: |
+          node --input-type=module <<'EOF'
+          import { createClient } from '@aws-amplifygen3/backend-client-js';
+
+          const client = createClient(
+            process.env.AMPLIFY_BACKEND_URL,
+            process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY
+          );
+
+          const login = await client.auth.signIn.email({
+            email: process.env.INDEXER_EMAIL,
+            password: process.env.INDEXER_PASSWORD
+          });
+
+          if (login.error) {
+            throw new Error(login.error.message);
+          }
+
+          console.log('[OK] Autenticacion');
+
+          const { data, error } = await client
+            .from('crawler_domains')
+            .select('id, hostname, base_url');
+
+          if (error) {
+            throw new Error(error.message);
+          }
+
+          if (!data?.length) {
+            throw new Error('No hay dominios visibles');
+          }
+
+          console.log('[OK] Conexion PostgreSQL');
+          console.table(data);
+          EOF
