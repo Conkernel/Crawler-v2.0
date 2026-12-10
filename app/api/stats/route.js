@@ -1,5 +1,7 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js';
 export const runtime='nodejs';
+export const dynamic='force-dynamic';
+export const revalidate=0;
 let cached=null, expires=0, pending=null;
 async function loadStats(){
  const client=createClient(process.env.AMPLIFY_BACKEND_URL,process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY);
