@@ -30,6 +30,7 @@ jobs:
         run: node --check scripts/indexer/index.mjs
       - name: Index pending or due directories
         env:
+          INDEXER_RECONCILE: ${{ vars.INDEXER_RECONCILE }}
           INDEXER_MODE: ${{ github.event_name == 'schedule' && (github.event.schedule == '17 3 * * *' && 'maintenance' || 'auto') || inputs.mode || 'initial' }}
           AMPLIFY_BACKEND_URL: ${{ secrets.AMPLIFY_BACKEND_URL }}
           AMPLIFY_BACKEND_PUBLISHABLE_KEY: ${{ secrets.AMPLIFY_BACKEND_PUBLISHABLE_KEY }}
