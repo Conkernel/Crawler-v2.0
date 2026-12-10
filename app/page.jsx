@@ -124,7 +124,7 @@ export default function HomePage() {
                                 {results.map(item => (
                                     <li key={item.url}>
                                         <a href={item.url} target="_blank" rel="noopener noreferrer">{item.url}</a>
-                                        <span className="directory-label">Carpeta: {item.directory}</span>
+                                        <a className="directory-label" href={new URL(".", item.url).href} target="_blank" rel="noopener noreferrer" title="Abrir carpeta">Carpeta: {item.directory}</a>
                                     </li>
                                 ))}
                             </ul>
