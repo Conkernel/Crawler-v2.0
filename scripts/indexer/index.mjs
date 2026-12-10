@@ -6,7 +6,8 @@ import { createHash } from 'node:crypto';
 const origin = 'https://elhacker.info';
 const agent = 'CrawlerIndexer';
 const limit = 1000;
-const maintenance = process.env.INDEXER_MODE === 'maintenance';
+const mode = process.env.INDEXER_MODE || 'initial';
+const maintenance = mode === 'maintenance';
 let stopped = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let nextRequest = 0;
@@ -84,6 +85,10 @@ const pending=dirs.filter(url=>!known.get(url)?.last_scanned);
 const eligible=pending.filter(url=>!known.get(url)?.next_scan || Date.parse(known.get(url).next_scan)<=nowMs);
 const due=dirs.filter(url=>known.get(url)?.last_scanned && Date.parse(known.get(url).next_scan)<=nowMs)
   .sort((a,b)=>Date.parse(known.get(a).next_scan)-Date.parse(known.get(b).next_scan));
+if(mode==='auto' && eligible.length===0) {
+  console.log('No eligible initial directories; daily maintenance remains scheduled.');
+  process.exit(0);
+}
 const selected=(maintenance?[...eligible,...due]:eligible).slice(0,maintenance?1600:limit);
 console.log('Pending:',pending.length,'eligible:',eligible.length,'due:',due.length,'selected:',selected.length);
 let scanned=0,files=0,errors=0,cursor=0;
