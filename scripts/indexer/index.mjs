@@ -92,6 +92,12 @@ if(mode==='auto' && eligible.length===0) {
 const selected=(maintenance?[...eligible,...due]:eligible).slice(0,maintenance?1600:limit);
 console.log('Pending:',pending.length,'eligible:',eligible.length,'due:',due.length,'selected:',selected.length);
 let scanned=0,files=0,errors=0,cursor=0;
+const reconcileEnabled=process.env.INDEXER_RECONCILE==='true';
+async function reconcile(id,entries) {
+  if (!reconcileEnabled) return;
+  const removed=checked(await db.rpc('crawler_reconcile_directory',{p_directory_id:id,p_seen_urls:entries}));
+  if(removed) console.log('Deactivated files:',removed);
+}
 async function worker() {
 while(!stopped && cursor<selected.length) {
   const url=selected[cursor++];
@@ -112,6 +118,7 @@ while(!stopped && cursor<selected.length) {
     const hash=createHash('sha256').update(JSON.stringify(entries.sort())).digest('hex');
     const previous=known.get(url);
     if(previous?.last_scanned && previous.content_hash===hash) {
+      await reconcile(previous.id,entries);
       checked(await db.from('crawler_directories').update({last_scanned:now,next_scan:new Date(Date.now()+7*86400000).toISOString(),error_count:0,last_error:null}).eq('id',previous.id));
       scanned++; console.log('UNCHANGED',url); continue;
     }
@@ -126,6 +133,7 @@ while(!stopped && cursor<selected.length) {
       await storage();
       checked(await db.from('crawler_files').upsert(rows.slice(i,i+100),{onConflict:'url'}));
     }
+    await reconcile(dir.id,entries);
     checked(await db.from('crawler_directories').update({last_scanned:now,next_scan:new Date(Date.now()+7*86400000).toISOString(),file_count:rows.length,content_hash:hash,error_count:0,last_error:null}).eq('id',dir.id));
     scanned++; files+=rows.length;
     console.log('OK',url,rows.length);
