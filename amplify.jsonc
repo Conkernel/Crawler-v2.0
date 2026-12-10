@@ -1,7 +1,7 @@
 {
   "name": "node-web-crawler",
   "deploy": {
-    "install": "npm ci",
+    "install": "npm ci && npm install --no-save --package-lock=false @aws-amplifygen3/backend-client-js@1.0.0",
     "build": "npx @aws-amplifygen3/adapter-nextjs",
     "output_directory": ".amplify"
   }
