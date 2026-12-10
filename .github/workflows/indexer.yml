@@ -9,7 +9,7 @@ concurrency:
 jobs:
   index:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,7 +19,7 @@ jobs:
         run: npm install --prefix scripts/indexer --no-save --package-lock=false @aws-amplifygen3/backend-client-js@1.0.0 cheerio@1.1.2 robots-parser@3.0.1
       - name: Check syntax
         run: node --check scripts/indexer/index.mjs
-      - name: Index up to 100 directories
+      - name: Index up to 1000 pending directories
         env:
           AMPLIFY_BACKEND_URL: ${{ secrets.AMPLIFY_BACKEND_URL }}
           AMPLIFY_BACKEND_PUBLISHABLE_KEY: ${{ secrets.AMPLIFY_BACKEND_PUBLISHABLE_KEY }}
