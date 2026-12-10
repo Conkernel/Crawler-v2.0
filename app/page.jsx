@@ -1,6 +1,12 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 export default function HomePage() {
+  const [stats,setStats]=useState(null);
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch('/api/stats',{signal:controller.signal}).then(r=>r.ok?r.json():null).then(data=>{if(data)setStats(data);}).catch(()=>{});
+    return ()=>controller.abort();
+  },[]);
   const [keyword,setKeyword]=useState('');
   const [extension,setExtension]=useState('');
   const [query,setQuery]=useState(null);
@@ -24,6 +30,7 @@ export default function HomePage() {
   return <div className="app-container">
     <aside className="sidebar">
       <div className="brand"><h1>Crawler<span className="highlight">Pro</span></h1><p>Búsqueda indexada de archivos</p></div>
+      {stats && <section aria-label="Estadísticas del índice" style={{padding:'1rem 0',lineHeight:1.6}}><h3>Estado del índice</h3><p><strong>{Number(stats.files).toLocaleString('es-ES')}</strong> archivos indexados</p><p><strong>{Number(stats.directories).toLocaleString('es-ES')}</strong> directorios revisados</p>{stats.last_scan && <p>Última revisión: {new Date(stats.last_scan).toLocaleString('es-ES')}</p>}</section>}
       <form className="search-form" onSubmit={e=>{e.preventDefault();search(keyword.trim(),extension.trim(),1);}}>
         <div className="form-group"><label htmlFor="domain">Dominio indexado</label><input id="domain" value="elhacker.info" readOnly/></div>
         <div className="form-group"><label htmlFor="keyword">Palabra clave</label><input id="keyword" value={keyword} onChange={e=>setKeyword(e.target.value)} minLength={3} maxLength={100} required placeholder="p. ej., skills"/></div>
