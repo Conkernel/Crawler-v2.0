@@ -1,151 +1,44 @@
 'use client';
-
-import { useRef, useState } from 'react';
-
+import { useState } from 'react';
 export default function HomePage() {
-    const [targetUrl, setTargetUrl] = useState('https://elhacker.info/');
-    const [keyword, setKeyword] = useState('');
-    const [results, setResults] = useState([]);
-    const [loading, setLoading] = useState(false);
-    const [searched, setSearched] = useState(false);
-    const [error, setError] = useState('');
-    const [progress, setProgress] = useState('');
-    const [truncated, setTruncated] = useState(false);
-    const [scanMode, setScanMode] = useState('crawl');
-    const controllerRef = useRef(null);
-
-    async function handleSubmit(event) {
-        event.preventDefault();
-        setLoading(true);
-        setError('');
-        setResults([]);
-        setSearched(false);
-        setTruncated(false);
-
-        const controller = new AbortController();
-        controllerRef.current = controller;
-        let cursor = null;
-        const found = new Map();
-
-        try {
-            let completed = false;
-            while (!completed) {
-                const response = await fetch('/api/crawl', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    signal: controller.signal,
-                    body: JSON.stringify({ targetUrl: targetUrl.trim(), keyword: keyword.trim(), cursor })
-                });
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.error || 'No se pudo completar la búsqueda.');
-
-                for (const result of data.results || []) found.set(result.url, result);
-                setResults(Array.from(found.values()));
-                setScanMode(data.mode || 'crawl');
-                const unit = data.mode === 'directory-index' ? 'Directorios' : 'Páginas';
-                setProgress(`${unit} revisados: ${data.scanned}${data.queued ? ` · pendientes: ${data.queued}` : ''}`);
-                cursor = data.cursor;
-                completed = data.done;
-                if (completed) setTruncated(Boolean(data.truncated));
-            }
-            setSearched(true);
-        } catch (requestError) {
-            if (requestError.name === 'AbortError') {
-                setSearched(true);
-                setError('Búsqueda cancelada. Se muestran los resultados encontrados hasta ahora.');
-            } else {
-                setError(requestError.message || 'Se produjo un error durante la búsqueda.');
-                if (found.size) setSearched(true);
-            }
-        } finally {
-            setLoading(false);
-            controllerRef.current = null;
-        }
-    }
-
-    return (
-        <div className="app-container">
-            <aside className="sidebar">
-                <div className="brand">
-                    <h1>Crawler<span className="highlight">Pro</span></h1>
-                    <p>Búsqueda avanzada de archivos</p>
-                </div>
-
-                <form className="search-form" onSubmit={handleSubmit}>
-                    <div className="form-group">
-                        <label htmlFor="url">URL de destino</label>
-                        <input
-                            type="url"
-                            id="url"
-                            placeholder="https://ejemplo.com"
-                            value={targetUrl}
-                            onChange={event => setTargetUrl(event.target.value)}
-                            maxLength={2048}
-                            required
-                        />
-                    </div>
-                    <div className="form-group">
-                        <label htmlFor="keyword">Palabra clave</label>
-                        <input
-                            type="text"
-                            id="keyword"
-                            placeholder="p. ej., informe, datos"
-                            value={keyword}
-                            onChange={event => setKeyword(event.target.value)}
-                            maxLength={100}
-                            required
-                        />
-                    </div>
-                    <button type="submit" disabled={loading}>
-                        <span>{loading ? 'Buscando…' : 'Iniciar búsqueda'}</span>
-                    </button>
-                    {loading && (
-                        <div className="status-panel" role="status">
-                            <div className="spinner" />
-                            <p>{progress || 'Preparando el rastreo…'}</p>
-                            <button type="button" className="cancel-button" onClick={() => controllerRef.current?.abort()}>
-                                Cancelar
-                            </button>
-                        </div>
-                    )}
-                    {error && <p className="error-message" role="alert">{error}</p>}
-                </form>
-            </aside>
-
-            <main className="content-area">
-                {searched ? (
-                    <section className="results-container" aria-live="polite">
-                        <div className="results-header">
-                            <h2>Resultados</h2>
-                            <span className="badge">{results.length} encontrados</span>
-                        </div>
-                        {results.length ? (
-                            <ul className="results-grid">
-                                {results.map(item => (
-                                    <li key={item.url}>
-                                        <a href={item.url} target="_blank" rel="noopener noreferrer">{item.url}</a>
-                                        <a className="directory-label" href={new URL(".", item.url).href} target="_blank" rel="noopener noreferrer" title="Abrir carpeta">Carpeta: {item.directory}</a>
-                                    </li>
-                                ))}
-                            </ul>
-                        ) : (
-                            <div className="empty-state">
-                                <div className="empty-icon" aria-hidden="true">🔎</div>
-                                <h3>No se encontraron coincidencias</h3>
-                                <p>Prueba con otra palabra clave o URL.</p>
-                            </div>
-                        )}
-                        {truncated && <p className="error-message">Se alcanzó el límite de {scanMode === 'directory-index' ? '10 directorios' : '5.000 páginas'}. {scanMode === 'directory-index' ? 'Puede haber coincidencias en otras carpetas.' : 'Refina la URL para acotar la búsqueda.'}</p>}
-                    </section>
-                ) : (
-                    <div className="welcome-state">
-                        <div className="welcome-content">
-                            <h2>Listo para buscar</h2>
-                            <p>Introduce una URL y una palabra clave para comenzar.</p>
-                        </div>
-                    </div>
-                )}
-            </main>
-        </div>
-    );
+  const [keyword,setKeyword]=useState('');
+  const [extension,setExtension]=useState('');
+  const [query,setQuery]=useState(null);
+  const [results,setResults]=useState([]);
+  const [page,setPage]=useState(1);
+  const [hasMore,setHasMore]=useState(false);
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState('');
+  const [searched,setSearched]=useState(false);
+  async function search(q,ext,p) {
+    setLoading(true);setError('');
+    try {
+      const params=new URLSearchParams({q,extension:ext,page:String(p)});
+      const response=await fetch('/api/search?'+params,{signal:AbortSignal.timeout(30000)});
+      const data=await response.json();
+      if(!response.ok) throw new Error(data.error);
+      setResults(data.results);setPage(data.page);setHasMore(data.hasMore);setQuery({q,ext});setSearched(true);
+    } catch(e) {setError(e.message || 'Error de búsqueda');}
+    finally {setLoading(false);}
+  }
+  return <div className="app-container">
+    <aside className="sidebar">
+      <div className="brand"><h1>Crawler<span className="highlight">Pro</span></h1><p>Búsqueda indexada de archivos</p></div>
+      <form className="search-form" onSubmit={e=>{e.preventDefault();search(keyword.trim(),extension.trim(),1);}}>
+        <div className="form-group"><label htmlFor="domain">Dominio indexado</label><input id="domain" value="elhacker.info" readOnly/></div>
+        <div className="form-group"><label htmlFor="keyword">Palabra clave</label><input id="keyword" value={keyword} onChange={e=>setKeyword(e.target.value)} minLength={3} maxLength={100} required placeholder="p. ej., skills"/></div>
+        <div className="form-group"><label htmlFor="extension">Extensión (opcional)</label><input id="extension" value={extension} onChange={e=>setExtension(e.target.value)} maxLength={12} pattern="[a-zA-Z0-9]*" placeholder="pdf, mp4, zip"/></div>
+        <button type="submit" disabled={loading}>{loading?'Buscando…':'Buscar archivos'}</button>
+        {error && <p className="error-message" role="alert">{error}</p>}
+        <p>La indexación puede estar en curso. Solo se muestran archivos ya registrados.</p>
+      </form>
+    </aside>
+    <main className="content-area">
+      {searched?<section className="results-container" aria-live="polite">
+        <div className="results-header"><h2>Resultados</h2><span className="badge">Página {page} · {results.length} archivos</span></div>
+        {results.length?<ul className="results-grid">{results.map(item=><li key={item.url}><a href={item.url} target="_blank" rel="noopener noreferrer">{item.filename}</a><a className="directory-label" href={item.directory} target="_blank" rel="noopener noreferrer">Carpeta: {item.directory}</a></li>)}</ul>:<div className="empty-state"><h3>No se encontraron coincidencias</h3></div>}
+        <div style={{display:'flex',gap:'1rem',marginTop:'1rem'}}><button disabled={loading||page===1} onClick={()=>search(query.q,query.ext,page-1)}>Anterior</button><button disabled={loading||!hasMore} onClick={()=>search(query.q,query.ext,page+1)}>Siguiente</button></div>
+      </section>:<div className="welcome-state"><div className="welcome-content"><h2>Listo para buscar</h2><p>Busca en el índice PostgreSQL sin rastrear la web en tiempo real.</p></div></div>}
+    </main>
+  </div>;
 }
