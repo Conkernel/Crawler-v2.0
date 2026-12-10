@@ -5,15 +5,18 @@ import { createHash } from 'node:crypto';
 
 const origin = 'https://elhacker.info';
 const agent = 'CrawlerIndexer';
-const limit = 100;
+const limit = 1000;
+let stopped = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let nextRequest = 0;
 async function get(url, robots, max = 5 * 1024 * 1024) {
   if (robots && robots.isAllowed(url, agent) === false) throw new Error('Blocked by robots.txt');
   for (let attempt = 0; attempt < 3; attempt++) {
+    if (stopped) throw new Error('Scan stopped');
     const slot = Math.max(Date.now(), nextRequest);
     nextRequest = slot + Math.max(500, (robots?.getCrawlDelay(agent) || 0) * 1000);
     await sleep(Math.max(0, slot - Date.now()));
+    if (stopped) throw new Error('Scan stopped');
     try {
       const response = await fetch(url, {redirect:'error', signal:AbortSignal.timeout(8000), headers:{'User-Agent':agent}});
       if (response.status === 404 && url.endsWith('/robots.txt')) return '';
@@ -30,6 +33,7 @@ async function get(url, robots, max = 5 * 1024 * 1024) {
       }
       return Buffer.concat(chunks).toString('utf8');
     } catch (e) {
+      if (e.fatal) stopped = true;
       if (e.fatal || attempt === 2) throw e;
       await sleep(1000 * (attempt + 1));
     }
@@ -59,11 +63,28 @@ const map = await get(domain.sitemap_url, robots);
 const dirs = links(map, domain.sitemap_url).filter(u => u.endsWith('/') && robots.isAllowed(u,agent) !== false).sort();
 console.log('Allowed directories discovered:',dirs.length);
 if (!dirs.length) throw new Error('No directories found');
-const probe = origin+'/Cursos/AWS/6.%20Conclusion/';
-const selected = [...new Set([...dirs.filter(u => u === probe), ...dirs])].slice(0,limit);
-let scanned = 0, files = 0, errors = 0;
-for (const url of selected) {
+// Storage RPC must be installed before running the expanded indexer.
+async function storage() {
+  const bytes = Number(checked(await db.rpc('crawler_storage_bytes')));
+  if (!Number.isFinite(bytes) || bytes <= 0) throw new Error('Invalid storage measurement');
+  if (bytes >= 800 * 1024 * 1024) { stopped = true; throw new Error('Storage safety threshold reached'); }
+  return bytes;
+}
+console.log('Database bytes:',await storage());
+const known = new Map();
+for (let offset=0;;offset+=500) {
+  const page=checked(await db.from('crawler_directories').select('id,url,last_scanned,content_hash').eq('domain_id',domain.id).order('id').range(offset,offset+499));
+  for (const row of page) known.set(row.url,row);
+  if(page.length<500) break;
+}
+const selected=dirs.filter(url=>!known.get(url)?.last_scanned).slice(0,limit);
+console.log('Pending:',dirs.filter(url=>!known.get(url)?.last_scanned).length,'selected:',selected.length);
+let scanned=0,files=0,errors=0,cursor=0;
+async function worker() {
+while(!stopped && cursor<selected.length) {
+  const url=selected[cursor++];
   try {
+    await storage();
     const html = await get(url,robots);
     const $ = load(html);
     const localLinks = links(html,url).filter(h => h.startsWith(url) && h !== url);
@@ -80,14 +101,20 @@ for (const url of selected) {
       let filename; try { filename = decodeURIComponent(raw); } catch { filename = raw; }
       return {directory_id:dir.id,url:h,filename,filename_normalized:filename.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase(),extension:filename.includes('.')?filename.split('.').pop().toLowerCase():null,last_seen:now,active:true};
     });
-    for(let i=0;i<rows.length;i+=100) checked(await db.from('crawler_files').upsert(rows.slice(i,i+100),{onConflict:'url'}));
+    for(let i=0;i<rows.length;i+=100) {
+      if(stopped) throw new Error('Scan stopped');
+      await storage();
+      checked(await db.from('crawler_files').upsert(rows.slice(i,i+100),{onConflict:'url'}));
+    }
     checked(await db.from('crawler_directories').update({last_scanned:now,next_scan:new Date(Date.now()+7*86400000).toISOString(),file_count:rows.length,content_hash:createHash('sha256').update(JSON.stringify(entries.sort())).digest('hex'),error_count:0,last_error:null}).eq('id',dir.id));
     scanned++; files+=rows.length;
     console.log('OK',url,rows.length);
   } catch(e) {
     errors++; console.error('ERROR',url,e.message);
-    if(e.fatal) break;
+    if(e.fatal || stopped) break;
   }
 }
-console.log(JSON.stringify({selected:selected.length,scanned,files,errors}));
-if(errors || !scanned) process.exitCode=1;
+}
+await Promise.all(Array.from({length:5},()=>worker()));
+console.log(JSON.stringify({selected:selected.length,scanned,files,errors,stopped}));
+if(errors || stopped) process.exitCode=1;
