@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 const origin = 'https://elhacker.info';
 const agent = 'CrawlerIndexer';
 const limit = 1000;
+const maintenance = process.env.INDEXER_MODE === 'maintenance';
 let stopped = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let nextRequest = 0;
@@ -65,24 +66,31 @@ console.log('Allowed directories discovered:',dirs.length);
 if (!dirs.length) throw new Error('No directories found');
 // Storage RPC must be installed before running the expanded indexer.
 async function storage() {
-  const bytes = Number(checked(await db.rpc('crawler_storage_bytes')));
-  if (!Number.isFinite(bytes) || bytes <= 0) throw new Error('Invalid storage measurement');
+  let bytes;
+  try { bytes=Number(checked(await db.rpc('crawler_storage_bytes'))); } catch(e) { stopped=true; throw e; }
+  if (!Number.isFinite(bytes) || bytes <= 0) { stopped=true; throw new Error('Invalid storage measurement'); }
   if (bytes >= 800 * 1024 * 1024) { stopped = true; throw new Error('Storage safety threshold reached'); }
   return bytes;
 }
 console.log('Database bytes:',await storage());
 const known = new Map();
 for (let offset=0;;offset+=500) {
-  const page=checked(await db.from('crawler_directories').select('id,url,last_scanned,content_hash').eq('domain_id',domain.id).order('id').range(offset,offset+499));
+  const page=checked(await db.from('crawler_directories').select('id,url,last_scanned,content_hash,next_scan,error_count').eq('domain_id',domain.id).order('id').range(offset,offset+499));
   for (const row of page) known.set(row.url,row);
   if(page.length<500) break;
 }
-const selected=dirs.filter(url=>!known.get(url)?.last_scanned).slice(0,limit);
-console.log('Pending:',dirs.filter(url=>!known.get(url)?.last_scanned).length,'selected:',selected.length);
+const nowMs=Date.now();
+const pending=dirs.filter(url=>!known.get(url)?.last_scanned);
+const eligible=pending.filter(url=>!known.get(url)?.next_scan || Date.parse(known.get(url).next_scan)<=nowMs);
+const due=dirs.filter(url=>known.get(url)?.last_scanned && Date.parse(known.get(url).next_scan)<=nowMs)
+  .sort((a,b)=>Date.parse(known.get(a).next_scan)-Date.parse(known.get(b).next_scan));
+const selected=(maintenance?[...eligible,...due]:eligible).slice(0,maintenance?1600:limit);
+console.log('Pending:',pending.length,'eligible:',eligible.length,'due:',due.length,'selected:',selected.length);
 let scanned=0,files=0,errors=0,cursor=0;
 async function worker() {
 while(!stopped && cursor<selected.length) {
   const url=selected[cursor++];
+  let stage='fetch';
   try {
     await storage();
     const html = await get(url,robots);
@@ -94,7 +102,14 @@ while(!stopped && cursor<selected.length) {
     if (!listing) throw new Error('Unrecognized listing: title='+JSON.stringify($('title').text().slice(0,150))+'; anchors='+$('a[href]').length);
     console.log('Listing:',JSON.stringify($('title').text().slice(0,100)),'direct links:',directLinks.length);
     const entries = links(html,url).filter(h => h.startsWith(url) && !h.endsWith('/') && !h.slice(url.length).includes('/'));
+    stage='database';
     const now = new Date().toISOString();
+    const hash=createHash('sha256').update(JSON.stringify(entries.sort())).digest('hex');
+    const previous=known.get(url);
+    if(previous?.last_scanned && previous.content_hash===hash) {
+      checked(await db.from('crawler_directories').update({last_scanned:now,next_scan:new Date(Date.now()+7*86400000).toISOString(),error_count:0,last_error:null}).eq('id',previous.id));
+      scanned++; console.log('UNCHANGED',url); continue;
+    }
     const [dir] = checked(await db.from('crawler_directories').upsert({domain_id:domain.id,url,active:true},{onConflict:'url'}).select('id'));
     const rows = entries.map(h => {
       const raw = new URL(h).pathname.split('/').pop();
@@ -106,15 +121,19 @@ while(!stopped && cursor<selected.length) {
       await storage();
       checked(await db.from('crawler_files').upsert(rows.slice(i,i+100),{onConflict:'url'}));
     }
-    checked(await db.from('crawler_directories').update({last_scanned:now,next_scan:new Date(Date.now()+7*86400000).toISOString(),file_count:rows.length,content_hash:createHash('sha256').update(JSON.stringify(entries.sort())).digest('hex'),error_count:0,last_error:null}).eq('id',dir.id));
+    checked(await db.from('crawler_directories').update({last_scanned:now,next_scan:new Date(Date.now()+7*86400000).toISOString(),file_count:rows.length,content_hash:hash,error_count:0,last_error:null}).eq('id',dir.id));
     scanned++; files+=rows.length;
     console.log('OK',url,rows.length);
   } catch(e) {
     errors++; console.error('ERROR',url,e.message);
-    if(e.fatal || stopped) break;
+    if(e.fatal || stopped || stage==='database') { stopped=true; break; }
+    try {
+      const attempts=(known.get(url)?.error_count || 0)+1;
+      checked(await db.from('crawler_directories').upsert({domain_id:domain.id,url,error_count:attempts,last_error:String(e.message).slice(0,500),next_scan:new Date(Date.now()+(attempts>=3?7:1)*86400000).toISOString()},{onConflict:'url'}));
+    } catch(dbError) { console.error('Cannot persist error:',dbError.message); stopped=true; break; }
   }
 }
 }
 await Promise.all(Array.from({length:5},()=>worker()));
 console.log(JSON.stringify({selected:selected.length,scanned,files,errors,stopped}));
-if(errors || stopped) process.exitCode=1;
+if(stopped || (selected.length>0 && scanned===0)) process.exitCode=1;
