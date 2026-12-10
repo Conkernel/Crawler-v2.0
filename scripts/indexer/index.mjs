@@ -59,13 +59,19 @@ const map = await get(domain.sitemap_url, robots);
 const dirs = links(map, domain.sitemap_url).filter(u => u.endsWith('/') && robots.isAllowed(u,agent) !== false).sort();
 console.log('Allowed directories discovered:',dirs.length);
 if (!dirs.length) throw new Error('No directories found');
-const selected = dirs.slice(0,limit);
+const probe = origin+'/Cursos/AWS/6.%20Conclusion/';
+const selected = [...new Set([...dirs.filter(u => u === probe), ...dirs])].slice(0,limit);
 let scanned = 0, files = 0, errors = 0;
 for (const url of selected) {
   try {
     const html = await get(url,robots);
     const $ = load(html);
-    if (!/index of|directory listing/i.test($('title').text()+' '+$('h1').text())) throw new Error('Not a recognized directory listing');
+    const localLinks = links(html,url).filter(h => h.startsWith(url) && h !== url);
+    const directLinks = localLinks.filter(h => !h.slice(url.length).replace(/\/$/,'').includes('/'));
+    const heading = $('title').text()+' '+$('h1').text();
+    const listing = /index of|directory listing|listado|directorio/i.test(heading) || directLinks.length > 0;
+    if (!listing) throw new Error('Unrecognized listing: title='+JSON.stringify($('title').text().slice(0,150))+'; anchors='+$('a[href]').length);
+    console.log('Listing:',JSON.stringify($('title').text().slice(0,100)),'direct links:',directLinks.length);
     const entries = links(html,url).filter(h => h.startsWith(url) && !h.endsWith('/') && !h.slice(url.length).includes('/'));
     const now = new Date().toISOString();
     const [dir] = checked(await db.from('crawler_directories').upsert({domain_id:domain.id,url,active:true},{onConflict:'url'}).select('id'));
