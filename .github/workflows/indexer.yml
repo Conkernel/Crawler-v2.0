@@ -1,6 +1,14 @@
-name: Crawler Indexer Pilot
+name: Crawler Indexer
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Indexing mode
+        type: choice
+        options: [initial, maintenance]
+        default: initial
+  schedule:
+    - cron: '17 3 * * *'
 permissions:
   contents: read
 concurrency:
@@ -19,8 +27,9 @@ jobs:
         run: npm install --prefix scripts/indexer --no-save --package-lock=false @aws-amplifygen3/backend-client-js@1.0.0 cheerio@1.1.2 robots-parser@3.0.1
       - name: Check syntax
         run: node --check scripts/indexer/index.mjs
-      - name: Index up to 1000 pending directories
+      - name: Index pending or due directories
         env:
+          INDEXER_MODE: ${{ github.event_name == 'schedule' && 'maintenance' || inputs.mode || 'initial' }}
           AMPLIFY_BACKEND_URL: ${{ secrets.AMPLIFY_BACKEND_URL }}
           AMPLIFY_BACKEND_PUBLISHABLE_KEY: ${{ secrets.AMPLIFY_BACKEND_PUBLISHABLE_KEY }}
           INDEXER_EMAIL: ${{ secrets.INDEXER_EMAIL }}
