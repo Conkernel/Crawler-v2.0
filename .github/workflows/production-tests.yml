@@ -1,0 +1,23 @@
+name: Crawler Production Tests
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '45 6 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: crawler-production-tests
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate syntax
+        run: node --check scripts/test-production.mjs
+      - name: Test deployed application
+        run: node scripts/test-production.mjs
