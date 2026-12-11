@@ -72,7 +72,6 @@ export default function HomePage() {
   }
   function exportResults(items=results,format='json'){
     const csvCell=value=>{const s=String(value??'');return '"'+(/^[=+\-@\t\r\n]/.test(s)?"'"+s:s).replaceAll('"','""')+'"';};
-    const blob=new Blob([JSON.stringify(items,null,2)],{type:'application/json'});").replaceAll('"','""')+'"';
     const fields=['filename','url','directory','extension','size_bytes','remote_modified'];
     const content=format==='txt'?items.map(x=>x.url).join('\n'):format==='csv'?'\uFEFF'+[fields.join(';'),...items.map(x=>fields.map(k=>csvCell(x[k])).join(';'))].join('\r\n'):JSON.stringify(items,null,2);
     const blob=new Blob([content],{type:format==='json'?'application/json':format==='csv'?'text/csv;charset=utf-8':'text/plain;charset=utf-8'});
