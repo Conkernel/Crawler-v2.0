@@ -53,6 +53,23 @@ function links(html, base) {
   });
   return [...out];
 }
+function parseSize(value) {
+  const m=value.trim().match(/^(\d+(?:\.\d+)?)\s*(B|KiB|MiB|GiB|TiB)?$/i);
+  if(!m) return null;
+  const power=['b','kib','mib','gib','tib'].indexOf((m[2]||'B').toLowerCase());
+  const bytes=Math.round(Number(m[1])*1024**power);
+  return Number.isSafeInteger(bytes) && bytes>=0 ? bytes : null;
+}
+function parseDate(value) {
+  const m=value.trim().match(/^(\d{4})-([A-Za-z]{3})-(\d{2}) (\d{2}):(\d{2})$/);
+  if(!m) return null;
+  const month=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[2].toLowerCase());
+  if(month<0) return null;
+  // Source timezone is unspecified; UTC is a provisional interpretation.
+  const d=new Date(Date.UTC(+m[1],month,+m[3],+m[4],+m[5]));
+  if(d.getUTCFullYear()!==+m[1] || d.getUTCMonth()!==month || d.getUTCDate()!==+m[3] || d.getUTCHours()!==+m[4] || d.getUTCMinutes()!==+m[5]) return null;
+  return d.toISOString();
+}
 function checked(result) {
   if (result.error) throw new Error(result.error.message);
   return result.data;
@@ -153,7 +170,17 @@ while(!stopped && cursor<selected.length) {
       scanned++; console.log('Recognized HTML application:',url); continue;
     }
     const now = new Date().toISOString();
-    const hash=createHash('sha256').update(JSON.stringify(entries.sort())).digest('hex');
+    const metadata=new Map();
+    bodyRows.each((_,el)=>{
+      const row=$(el);
+      const href=row.find('td.link a[href]').first().attr('href');
+      if(!href) return;
+      try {
+        const h=new URL(href,url).href;
+        metadata.set(h,{size_bytes:parseSize(row.find('td.size').text()),remote_modified:parseDate(row.find('td.date').text())});
+      } catch {}
+    });
+    const hash=createHash('sha256').update(JSON.stringify(entries.sort().map(h=>[h,metadata.get(h)||null]))).digest('hex');
     const previous=known.get(url);
     if(previous?.last_scanned && previous.content_hash===hash) {
       await reconcile(previous.id,entries);
@@ -164,7 +191,7 @@ while(!stopped && cursor<selected.length) {
     const rows = entries.map(h => {
       const raw = new URL(h).pathname.split('/').pop();
       let filename; try { filename = decodeURIComponent(raw); } catch { filename = raw; }
-      return {directory_id:dir.id,url:h,filename,filename_normalized:filename.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase(),extension:filename.includes('.')?filename.split('.').pop().toLowerCase():null,last_seen:now,active:true};
+      return {directory_id:dir.id,url:h,filename,filename_normalized:filename.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase(),extension:filename.includes('.')?filename.split('.').pop().toLowerCase():null,last_seen:now,active:true,...(metadata.get(h)||{size_bytes:null,remote_modified:null})};
     });
     for(let i=0;i<rows.length;i+=100) {
       if(stopped) throw new Error('Scan stopped');
