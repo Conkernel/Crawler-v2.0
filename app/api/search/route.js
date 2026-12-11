@@ -15,7 +15,9 @@ export async function GET(request) {
   const validDate=v=>!v || (/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v);
   if(!validSize(min)||!validSize(max)||(min&&max&&bytes(min)>bytes(max))||!validDate(from)||!validDate(to)||(from&&to&&from>to)||directory.length>300||!['default','newest','oldest','largest','smallest','name'].includes(sort))
     return Response.json({error:'Filtros no válidos.'},{status:400});
-  const args={p_query:q,p_extension:extension,p_page:page,p_min_bytes:bytes(min),p_max_bytes:bytes(max),p_from:from||null,p_to:to||null,p_directory:directory,p_sort:sort};
+  const includeUnknown=params.get('includeUnknown')||'true';
+  if(!['true','false'].includes(includeUnknown)) return Response.json({error:'Modo de metadatos no válido.'},{status:400});
+  const args={p_include_unknown:includeUnknown==='true',p_query:q,p_extension:extension,p_page:page,p_min_bytes:bytes(min),p_max_bytes:bytes(max),p_from:from||null,p_to:to||null,p_directory:directory,p_sort:sort};
   const key=JSON.stringify(args);
   const hit=cache.get(key);
   if(hit && hit.expires>Date.now()) return Response.json(hit.data);
@@ -24,7 +26,7 @@ export async function GET(request) {
     const publishable=process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
     if(!url || !publishable) throw new Error('Missing backend configuration');
     const client=createClient(url,publishable);
-    const {data,error}=await client.rpc('crawler_search_v2',args);
+    const {data,error}=await client.rpc('crawler_search_v3',args);
     if(error) throw new Error(error.message);
     if(!data || !Array.isArray(data.results)) throw new Error('Invalid search response');
     const result=data;
