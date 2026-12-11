@@ -9,6 +9,13 @@ function Highlight({text,term}) {
   return i<0||!term?text:<>{text.slice(0,i)}<mark>{text.slice(i,i+term.length)}</mark>{text.slice(i+term.length)}</>;
 }
 export default function HomePage() {
+  const [history,setHistory]=useState([]);
+  useEffect(()=>{
+    try {const saved=JSON.parse(localStorage.getItem('crawler-history')||'[]');if(Array.isArray(saved))setHistory(saved.filter(x=>typeof x==='string').slice(0,10));}catch{}
+  },[]);
+  function remember(q){
+    setHistory(previous=>{const next=[q,...previous.filter(x=>x!==q)].slice(0,10);try{localStorage.setItem('crawler-history',JSON.stringify(next));}catch{}return next;});
+  }
   const [stats,setStats]=useState(null);
   const activeRequest=useRef(null);
   const [elapsed,setElapsed]=useState(null);
@@ -51,9 +58,21 @@ export default function HomePage() {
       if(!response.ok) throw new Error(data.error);
       if(activeRequest.current!==controller||controller.signal.aborted)return;
       setElapsed(Math.round(performance.now()-start));
+      if(p===1)remember(q);
       setResults(data.results);setPage(data.page);setHasMore(data.hasMore);setTotal(data.total);setQuery({q,ext,options});setSearched(true);
     } catch(e) {if(activeRequest.current===controller)setError(controller.signal.aborted?'Búsqueda cancelada o tiempo agotado.':e.message || 'Error de búsqueda');}
     finally {clearTimeout(timeout);if(activeRequest.current===controller){activeRequest.current=null;setLoading(false);}}
+  }
+  function sortBy(sort){
+    const options={...query.options,sort};
+    setFilters(options);
+    search(query.q,query.ext,1,options);
+  }
+  function exportResults(){
+    const blob=new Blob([JSON.stringify(results,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download='crawler-resultados.json';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return <div className="app-container">
     <aside className="sidebar">
@@ -64,6 +83,7 @@ export default function HomePage() {
         <div className="form-group"><label htmlFor="keyword">Palabra clave</label><input id="keyword" value={keyword} onChange={e=>setKeyword(e.target.value)} minLength={3} maxLength={100} required placeholder="p. ej., skills"/></div>
         <div className="form-group"><label htmlFor="extension">Extensión (opcional)</label><input id="extension" value={extension} onChange={e=>setExtension(e.target.value)} maxLength={12} pattern="[a-zA-Z0-9]*" placeholder="pdf o mp4"/></div>
         <div className="search-actions"><button type="submit" disabled={loading}>{loading?'Buscando…':'Buscar archivos'}</button><button type="button" className="reset-filters" disabled={loading} onClick={()=>{setExtension('');setFilters({min:'',max:'',from:'',to:'',directory:'',sort:'default',includeUnknown:'true'});}}>Limpiar filtros</button></div>
+        {history.length>0 && <details className="search-history"><summary>Historial local</summary><div className="history-items">{history.map(q=><button type="button" key={q} disabled={loading} onClick={()=>setKeyword(q)}>{q}</button>)}</div><button type="button" className="reset-filters" onClick={()=>{setHistory([]);try{localStorage.removeItem('crawler-history');}catch{}}}>Borrar historial</button></details>}
         <details className="advanced-filters"><summary>Filtros avanzados</summary><div className="filter-grid">
         <div className="form-group"><label htmlFor="min">Tamaño mínimo (MiB)</label><input id="min" name="min" type="number" min="0" step="any" value={filters.min} onChange={change}/></div>
         <div className="form-group"><label htmlFor="max">Tamaño máximo (MiB)</label><input id="max" name="max" type="number" min="0" step="any" value={filters.max} onChange={change}/></div>
@@ -71,7 +91,7 @@ export default function HomePage() {
         <div className="form-group"><label htmlFor="to">Modificado hasta (UTC)</label><input id="to" name="to" type="date" value={filters.to} onChange={change}/></div>
         <div className="form-group"><label htmlFor="directory">Ruta (fragmento de URL)</label><input id="directory" name="directory" maxLength={300} value={filters.directory} onChange={change}/></div>
         <div className="form-group"><label htmlFor="sort">Ordenar por</label><select id="sort" name="sort" value={filters.sort} onChange={change}><option value="default">Orden del índice</option><option value="newest">Más recientes</option><option value="oldest">Más antiguos</option><option value="largest">Mayor tamaño</option><option value="smallest">Menor tamaño</option><option value="name">Nombre A-Z</option></select></div>
-        </div><label className="unknown-toggle" style={{display:'flex',alignItems:'center',gap:'.4rem',marginTop:'.5rem'}}><input type="checkbox" style={{width:'auto',minHeight:0}} checked={filters.includeUnknown==='true'} onChange={e=>setFilters(f=>({...f,includeUnknown:String(e.target.checked)}))}/> Incluir archivos con metadatos desconocidos</label><p>{filters.includeUnknown==='true'?'Los archivos sin tamaño o fecha pueden aparecer aunque no sea posible comprobar el filtro.':'Solo se incluyen archivos que cumplen los filtros de metadatos aplicados.'}</p>
+        </div><label className="unknown-toggle" style={{display:'flex',alignItems:'center',gap:'.4rem',marginTop:'.5rem'}}><input type="checkbox" style={{width:'auto',minHeight:0}} checked={filters.includeUnknown==='true'} onChange={e=>setFilters(f=>({...f,includeUnknown:String(e.target.checked)}))}/> Incluir archivos con metadatos desconocidos</label><p>{filters.includeUnknown==='true'?'Los archivos sin tamaño o fecha pueden aparecer aunque no sea posible comprobar el filtro.':'Solo se incluyen archivos con tamaño y fecha conocidos que cumplen los filtros.'}</p>
         </details>
         {loading && <button type="button" className="cancel-button" onClick={()=>activeRequest.current?.abort()}>Cancelar búsqueda</button>}
         {dirty && <p role="status">Filtros modificados: pulsa Buscar archivos para aplicarlos.</p>}
@@ -85,7 +105,8 @@ export default function HomePage() {
         <nav className="pagination" aria-label="Paginación"><button disabled={loading||dirty||page===1} onClick={()=>search(query.q,query.ext,page-1,query.options)}>Anterior</button><span>Página {page} de {Math.min(100,Math.max(1,Math.ceil(total/50)))}</span><button disabled={loading||dirty||!hasMore} onClick={()=>search(query.q,query.ext,page+1,query.options)}>Siguiente</button></nav>
         <p className="applied-filters">Orden aplicado: {sortLabels[query.options.sort]} · {elapsed} ms · {query.options.includeUnknown==='true'?'Incluye metadatos desconocidos':'Solo metadatos completos'}</p>
         {['newest','oldest','largest','smallest'].includes(query.options.sort) && <p className="applied-filters">Los valores desconocidos aparecen al final; su orden puede no cambiar.</p>}
-        {results.length>0 && <div className="result-columns" aria-hidden="true"><span>Archivo / carpeta</span><span>Ext.</span><span>Tamaño</span><span>Fecha UTC</span><span>Enlace</span></div>}
+        {results.length>0 && <div className="result-columns"><button disabled={loading||dirty} onClick={()=>sortBy('name')}>Archivo / carpeta</button><span>Ext.</span><button disabled={loading||dirty} onClick={()=>sortBy(query.options.sort==='largest'?'smallest':'largest')}>Tamaño</button><button disabled={loading||dirty} onClick={()=>sortBy(query.options.sort==='newest'?'oldest':'newest')}>Fecha UTC</button><span>Enlace</span></div>}
+        {results.length>0 && <div className="result-tools"><button disabled={loading} onClick={exportResults}>Exportar página JSON</button><button disabled={loading} onClick={()=>copyLink(results.map(x=>x.url).join('\n'))}>Copiar enlaces de página</button></div>}
         <p role="status" className="copy-status">{copyStatus}</p>
         {results.length?<ul className="results-grid compact-results">{results.map(item=><li key={item.url}><div className="file-info"><a href={item.url} target="_blank" rel="noopener noreferrer"><Highlight text={item.filename} term={query.q}/></a><a className="directory-label" href={item.directory} target="_blank" rel="noopener noreferrer" title={readablePath(item.directory)}>{readablePath(item.directory)}</a></div><span className="file-meta">{item.extension?.toUpperCase()||'—'}</span><span className="file-meta" title={item.size_bytes==null?'Tamaño desconocido':'Tamaño aproximado'}>{item.size_bytes==null?'—':(Number(item.size_bytes)/1048576).toLocaleString('es-ES',{maximumSignificantDigits:3})+' MiB'}</span><span className="file-meta" title={item.remote_modified?'Fecha UTC':'Fecha desconocida'}>{item.remote_modified?new Date(item.remote_modified).toLocaleDateString('es-ES',{timeZone:'UTC'}):'—'}</span><button type="button" className="copy-link" onClick={()=>copyLink(item.url)} aria-label={'Copiar enlace de '+item.filename}>Copiar</button></li>)}</ul>:<div className="empty-state"><h3>No se encontraron coincidencias</h3><p>Prueba a limpiar los filtros o incluir metadatos desconocidos.</p></div>}
         <nav className="pagination" aria-label="Paginación"><button disabled={loading||dirty||page===1} onClick={()=>search(query.q,query.ext,page-1,query.options)}>Anterior</button><span>Página {page} de {Math.min(100,Math.max(1,Math.ceil(total/50)))}</span><button disabled={loading||dirty||!hasMore} onClick={()=>search(query.q,query.ext,page+1,query.options)}>Siguiente</button></nav>

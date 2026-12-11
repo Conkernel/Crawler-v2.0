@@ -109,3 +109,9 @@
 .results-grid li:hover { transform:none; }
 :focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
 @media(max-width:1050px) { .result-columns { display:none; } }
+
+.result-columns button,.result-tools button,.history-items button,.search-history>.reset-filters { margin:0; padding:.35rem .5rem; font-size:.78rem; }
+.result-columns button { background:transparent; color:var(--text-main); justify-content:flex-start; padding:0; text-align:left; }
+.result-tools,.history-items { display:flex; flex-wrap:wrap; gap:.4rem; margin:.5rem 0; }
+.search-history summary { cursor:pointer; font-size:.85rem; }
+.history-items button { max-width:100%; overflow-wrap:anywhere; }
