@@ -30,11 +30,11 @@ BEGIN
    IF positives=0 THEN RAISE EXCEPTION 'Each group needs a positive term of at least three alphanumeric characters' USING ERRCODE='22023'; END IF;
  END LOOP;
  WITH terms AS MATERIALIZED (
- SELECT group_id, lower(public.unaccent(t->>'text')) AS term,(t->>'exclude')::boolean AS excluded
+ SELECT a.group_id, lower(public.unaccent(b.token->>'text')) AS term,(b.token->>'exclude')::boolean AS excluded
  FROM jsonb_array_elements(groups) WITH ORDINALITY AS a(g,group_id)
- CROSS JOIN LATERAL jsonb_array_elements(a.g) AS b(t)
+ CROSS JOIN LATERAL jsonb_array_elements(a.g) AS b(token)
  ), patterns AS MATERIALIZED (
- SELECT *, '%'||replace(replace(replace(term,chr(92),chr(92)||chr(92)),'%',chr(92)||'%'),'_',chr(92)||'_')||'%' AS pattern FROM terms
+ SELECT terms.*, '%'||replace(replace(replace(terms.term,chr(92),chr(92)||chr(92)),'%',chr(92)||'%'),'_',chr(92)||'_')||'%' AS pattern FROM terms
  ), candidates AS MATERIALIZED (
  SELECT DISTINCT f.id FROM patterns p JOIN public.crawler_files f ON f.active AND f.filename_normalized LIKE p.pattern ESCAPE chr(92)
  WHERE NOT p.excluded AND p.term ~ '[[:alnum:]]{3}'
