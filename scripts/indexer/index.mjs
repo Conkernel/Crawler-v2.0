@@ -23,6 +23,7 @@ async function get(url, robots, max = 5 * 1024 * 1024) {
       const response = await fetch(url, {redirect:'error', signal:AbortSignal.timeout(8000), headers:{'User-Agent':agent}});
       if (response.status === 404 && url.endsWith('/robots.txt')) return '';
       if (!response.ok) {
+        if (response.status === 404) throw Object.assign(new Error('HTTP 404'), {notFound:true});
         if (response.status === 429 || response.status === 403) throw Object.assign(new Error('HTTP '+response.status), {fatal:true});
         throw new Error('HTTP '+response.status);
       }
@@ -36,7 +37,7 @@ async function get(url, robots, max = 5 * 1024 * 1024) {
       return Buffer.concat(chunks).toString('utf8');
     } catch (e) {
       if (e.fatal) stopped = true;
-      if (e.fatal || attempt === 2) throw e;
+      if (e.fatal || e.notFound || attempt === 2) throw e;
       await sleep(1000 * (attempt + 1));
     }
   }
@@ -92,7 +93,7 @@ if(mode==='auto' && eligible.length===0) {
 }
 const selected=(maintenance?[...eligible,...due]:eligible).slice(0,maintenance?1600:limit);
 console.log('Pending:',pending.length,'eligible:',eligible.length,'due:',due.length,'selected:',selected.length);
-let scanned=0,files=0,errors=0,cursor=0;
+let scanned=0,files=0,errors=0,notFound=0,cursor=0;
 const reconcileEnabled=process.env.INDEXER_RECONCILE==='true';
 async function reconcile(id,entries) {
   if (!reconcileEnabled) return;
@@ -175,15 +176,15 @@ while(!stopped && cursor<selected.length) {
     scanned++; files+=rows.length;
     console.log('OK',url,rows.length);
   } catch(e) {
-    errors++; console.error('ERROR',url,e.message);
+    if(e.notFound) { notFound++; console.log('NOT FOUND',url); } else { errors++; console.error('ERROR',url,e.message); }
     if(e.fatal || stopped || stage==='database') { stopped=true; break; }
     try {
       const attempts=(known.get(url)?.error_count || 0)+1;
-      checked(await db.from('crawler_directories').upsert({domain_id:domain.id,url,error_count:attempts,last_error:String(e.message).slice(0,500),next_scan:new Date(Date.now()+(attempts>=3?7:1)*86400000).toISOString()},{onConflict:'url'}));
+      checked(await db.from('crawler_directories').upsert({domain_id:domain.id,url,error_count:attempts,last_error:String(e.message).slice(0,500),next_scan:new Date(Date.now()+(e.notFound?30:attempts>=3?7:1)*86400000).toISOString()},{onConflict:'url'}));
     } catch(dbError) { console.error('Cannot persist error:',dbError.message); stopped=true; break; }
   }
 }
 }
 await Promise.all(Array.from({length:5},()=>worker()));
-console.log(JSON.stringify({selected:selected.length,scanned,files,errors,stopped}));
-if(stopped || (selected.length>0 && scanned===0)) process.exitCode=1;
+console.log(JSON.stringify({selected:selected.length,scanned,files,errors,notFound,stopped}));
+if(stopped || (selected.length>0 && scanned===0 && errors>0)) process.exitCode=1;
