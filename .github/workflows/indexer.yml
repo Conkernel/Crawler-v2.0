@@ -9,7 +9,6 @@ on:
         default: initial
   schedule:
     - cron: '17 3 * * *'
-    - cron: '37 0-2,4-23 * * *'
 permissions:
   contents: read
 concurrency:
@@ -31,7 +30,7 @@ jobs:
       - name: Index pending or due directories
         env:
           INDEXER_RECONCILE: ${{ vars.INDEXER_RECONCILE }}
-          INDEXER_MODE: ${{ github.event_name == 'schedule' && (github.event.schedule == '17 3 * * *' && 'maintenance' || 'auto') || inputs.mode || 'initial' }}
+          INDEXER_MODE: ${{ github.event_name == 'schedule' && 'maintenance' || inputs.mode || 'initial' }}
           AMPLIFY_BACKEND_URL: ${{ secrets.AMPLIFY_BACKEND_URL }}
           AMPLIFY_BACKEND_PUBLISHABLE_KEY: ${{ secrets.AMPLIFY_BACKEND_PUBLISHABLE_KEY }}
           INDEXER_EMAIL: ${{ secrets.INDEXER_EMAIL }}
