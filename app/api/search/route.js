@@ -9,7 +9,14 @@ export async function GET(request) {
   const page = Number(params.get('page') || 1);
   if(q.length<3 || q.length>100 || !/[\p{L}\p{N}]{3}/u.test(q) || !/^[a-z0-9]{0,12}$/.test(extension) || !Number.isInteger(page) || page<1 || page>100)
     return Response.json({error:'Introduce una palabra de al menos tres caracteres alfanuméricos consecutivos.'},{status:400});
-  const key=JSON.stringify([q,extension,page]);
+  const min=params.get('min')||'', max=params.get('max')||'', from=params.get('from')||'', to=params.get('to')||'', directory=(params.get('directory')||'').trim(), sort=params.get('sort')||'default';
+  const bytes=v=>v===''?null:Math.round(Number(v)*1048576);
+  const validSize=v=>v==='' || (/^\d+(?:\.\d+)?$/.test(v)&&Number.isSafeInteger(bytes(v)));
+  const validDate=v=>!v || (/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v);
+  if(!validSize(min)||!validSize(max)||(min&&max&&bytes(min)>bytes(max))||!validDate(from)||!validDate(to)||(from&&to&&from>to)||directory.length>300||!['default','newest','oldest','largest','smallest','name'].includes(sort))
+    return Response.json({error:'Filtros no válidos.'},{status:400});
+  const args={p_query:q,p_extension:extension,p_page:page,p_min_bytes:bytes(min),p_max_bytes:bytes(max),p_from:from||null,p_to:to||null,p_directory:directory,p_sort:sort};
+  const key=JSON.stringify(args);
   const hit=cache.get(key);
   if(hit && hit.expires>Date.now()) return Response.json(hit.data);
   try {
@@ -17,10 +24,10 @@ export async function GET(request) {
     const publishable=process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
     if(!url || !publishable) throw new Error('Missing backend configuration');
     const client=createClient(url,publishable);
-    const {data,error}=await client.rpc('crawler_search',{p_query:q,p_extension:extension,p_page:page});
+    const {data,error}=await client.rpc('crawler_search_v2',args);
     if(error) throw new Error(error.message);
-    const rows=data || [];
-    const result={results:rows.slice(0,50),page,hasMore:rows.length>50 && page<100};
+    if(!data || !Array.isArray(data.results)) throw new Error('Invalid search response');
+    const result=data;
     if(cache.size>=200) cache.delete(cache.keys().next().value);
     cache.set(key,{data:result,expires:Date.now()+60000});
     return Response.json(result);
