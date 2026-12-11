@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { appendFileSync } from 'node:fs';
-const base='https://crawler-v2-0.amplify.app';
+const base=process.env.CRAWLER_BASE_URL||'https://crawler.oloco.dpdns.org';
 const report=[];
 let failures=0;
 async function request(path,status=200,json=true){
@@ -36,6 +36,9 @@ await test('Flexible dates',async()=>{flex=await search({...bounds,includeUnknow
 await test('Size and ordering',async()=>{const d=await search({q:'skills',extension:'mp4',min:'1',sort:'largest',includeUnknown:'false'});assert.ok(d.results.every((x,i,a)=>x.extension==='mp4'&&x.size_bytes>=1048576&&(!i||a[i-1].size_bytes>=x.size_bytes)));return d.total;});
 await test('Invalid query',async()=>{await request('/api/search?q=a',400);});
 await test('Invalid bounds',async()=>{await request('/api/search?q=java&min=10&max=1',400);});
+await test('Complete metadata without bounds',async()=>{const d=await search({q:'java',includeUnknown:'false'});assert.ok(d.results.every(x=>x.size_bytes!=null&&x.remote_modified!=null));assert.ok(d.total<=first.total);return d.total;});
+await test('Name ordering changes results',async()=>{const d=await search({q:'java',sort:'name'});assert.ok(d.results.length>1);assert.notDeepEqual(d.results.map(x=>x.url),first.results.map(x=>x.url));return d.total;});
+await test('Security headers and HTTP cache',async()=>{const r=await fetch(base+'/',{signal:AbortSignal.timeout(30000)});assert.equal(r.status,200);assert.equal(r.headers.get('x-content-type-options'),'nosniff');assert.equal(r.headers.get('x-frame-options'),'DENY');assert.ok(r.headers.get('content-security-policy')?.includes("frame-ancestors 'none'"));await r.text();const api=await fetch(base+'/api/search?q=java',{signal:AbortSignal.timeout(30000)});assert.equal(api.status,200);assert.match(api.headers.get('cache-control')||'',/no-store/);await api.text();});
 if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## CrawlerPro integration tests\n\n| Test | Status | Detail |\n|---|---|---|\n'+report.map(r=>'| '+r.map(x=>x.replaceAll('|','/').replaceAll('\n',' ')).join(' | ')+' |').join('\n')+'\n');
 console.log(JSON.stringify({tests:report.length,failures}));
 if(failures)process.exitCode=1;

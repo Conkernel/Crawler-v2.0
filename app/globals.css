@@ -100,3 +100,12 @@
  .compact-results li { grid-template-columns: repeat(3,minmax(0,1fr)) auto; }
  .compact-results .file-info { grid-column: 1 / -1; }
 }
+
+.compact-results span.file-meta { white-space: normal; background: transparent; padding: 0; }
+.compact-results span.file-meta::before { content: none; }
+.result-columns { display:grid; grid-template-columns:minmax(0,1fr) 3.5rem 6rem 6.5rem 4.5rem; gap:.6rem; padding:.5rem .8rem; font-size:.78rem; font-weight:600; color:var(--text-muted); }
+.applied-filters { font-size:.82rem; color:var(--text-muted); margin:.4rem 0; }
+.file-info mark { background:#fef08a; color:inherit; }
+.results-grid li:hover { transform:none; }
+:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
+@media(max-width:1050px) { .result-columns { display:none; } }
