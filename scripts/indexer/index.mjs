@@ -62,7 +62,7 @@ const [domain] = checked(await db.from('crawler_domains').select('id,base_url,si
 if (!domain || domain.base_url !== origin+'/' || domain.sitemap_url !== origin+'/descargas.html') throw new Error('Unexpected domain configuration');
 const robots = robotsParser(origin+'/robots.txt', await get(origin+'/robots.txt'));
 const map = await get(domain.sitemap_url, robots);
-const dirs = links(map, domain.sitemap_url).filter(u => u.endsWith('/') && robots.isAllowed(u,agent) !== false).sort();
+let dirs = links(map, domain.sitemap_url).filter(u => u.endsWith('/') && robots.isAllowed(u,agent) !== false).sort();
 console.log('Allowed directories discovered:',dirs.length);
 if (!dirs.length) throw new Error('No directories found');
 // Storage RPC must be installed before running the expanded indexer.
@@ -80,6 +80,7 @@ for (let offset=0;;offset+=500) {
   for (const row of page) known.set(row.url,row);
   if(page.length<500) break;
 }
+dirs = [...new Set([...dirs,...[...known.keys()].filter(u=>u.startsWith(origin+'/') && u.endsWith('/') && robots.isAllowed(u,agent)!==false)])].sort();
 const nowMs=Date.now();
 const pending=dirs.filter(url=>!known.get(url)?.last_scanned);
 const eligible=pending.filter(url=>!known.get(url)?.next_scan || Date.parse(known.get(url).next_scan)<=nowMs);
@@ -119,12 +120,37 @@ while(!stopped && cursor<selected.length) {
       bodyRows.find('a[href]').length === 1 &&
       bodyRows.find('td.size').text().trim() === '-' &&
       bodyRows.find('td.date').text().trim() === '-';
-    const listing = emptyFancyIndex || /index of|directory listing|listado|directorio/i.test(heading) || directLinks.length > 0;
+    const coursePage = $('video#video[src]').length === 1 && $('nav#navContainer ul#nav').length === 1 && $('script[src="media/js/course.json.js"]').length === 1;
+    const listing = coursePage || emptyFancyIndex || /index of|directory listing|listado|directorio/i.test(heading) || directLinks.length > 0;
     if (emptyFancyIndex) console.log('Confirmed empty FancyIndex directory:',url);
     if (!listing) throw new Error('Unrecognized listing: title='+JSON.stringify($('title').text().slice(0,150))+'; anchors='+$('a[href]').length);
     console.log('Listing:',JSON.stringify($('title').text().slice(0,100)),'direct links:',directLinks.length);
     const entries = links(html,url).filter(h => h.startsWith(url) && !h.endsWith('/') && !h.slice(url.length).includes('/'));
+    const children = new Set(directLinks.filter(h=>h.endsWith('/')));
+    if(coursePage) {
+      // Discover only directories explicitly referenced by the HTML.
+      $('video[src], track[src], script[src], link[href]').each((_,el)=>{
+        try {
+          const u=new URL($(el).attr('src') || $(el).attr('href'),url);
+          if(u.origin!==origin || !u.href.startsWith(url) || u.search || u.hash) return;
+          const parent=new URL('.',u).href;
+          if(parent!==url && parent.startsWith(url)) children.add(parent);
+        } catch {}
+      });
+    }
     stage='database';
+    const fresh=[...children].filter(h=>!known.has(h) && robots.isAllowed(h,agent)!==false);
+    for(let i=0;i<fresh.length;i+=100) {
+      const batch=fresh.slice(i,i+100);
+      checked(await db.from('crawler_directories').upsert(batch.map(h=>({domain_id:domain.id,url:h})),{onConflict:'url',ignoreDuplicates:true}));
+      for(const h of batch) known.set(h,{url:h});
+      console.log('Discovered directories:',batch.length);
+    }
+    if(coursePage) {
+      const now=new Date().toISOString();
+      checked(await db.from('crawler_directories').upsert({domain_id:domain.id,url,last_scanned:now,next_scan:new Date(Date.now()+7*86400000).toISOString(),error_count:0,last_error:null},{onConflict:'url'}));
+      scanned++; console.log('Recognized HTML application:',url); continue;
+    }
     const now = new Date().toISOString();
     const hash=createHash('sha256').update(JSON.stringify(entries.sort())).digest('hex');
     const previous=known.get(url);
