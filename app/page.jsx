@@ -34,21 +34,21 @@ export default function HomePage() {
   return <div className="app-container">
     <aside className="sidebar">
       <div className="brand"><h1>Crawler<span className="highlight">Pro</span></h1><p>Búsqueda indexada de archivos</p></div>
-      {stats && <section aria-label="Estadísticas del índice" style={{padding:'1rem 0',lineHeight:1.6}}><h3>Estado del índice</h3><p><strong>{Number(stats.files).toLocaleString('es-ES')}</strong> archivos indexados</p><p><strong>{Number(stats.directories).toLocaleString('es-ES')}</strong> directorios revisados</p>{Number.isFinite(Number(stats.total_directories)) && Number(stats.total_directories)>0 && <><p><strong>{Math.max(0,Number(stats.total_directories)-Number(stats.directories)).toLocaleString('es-ES')}</strong> directorios pendientes</p><progress aria-label="Progreso de indexación" value={Number(stats.directories)} max={Number(stats.total_directories)} style={{width:'100%'}}/><p>{Math.min(100,100*Number(stats.directories)/Number(stats.total_directories)).toFixed(1)}% completado</p></>}{stats.last_scan && <p>Última revisión: {new Date(stats.last_scan).toLocaleString('es-ES')}</p>}</section>}
+      {stats && <section aria-label="Estadísticas del índice" className="index-stats"><h3>Estado del índice</h3><p><strong>{Number(stats.files).toLocaleString('es-ES')}</strong> archivos indexados</p><p><strong>{Number(stats.directories).toLocaleString('es-ES')}</strong> directorios revisados</p>{Number.isFinite(Number(stats.total_directories)) && Number(stats.total_directories)>0 && <><p><strong>{Math.max(0,Number(stats.total_directories)-Number(stats.directories)).toLocaleString('es-ES')}</strong> directorios pendientes</p><progress aria-label="Progreso de indexación" value={Number(stats.directories)} max={Number(stats.total_directories)} style={{width:'100%'}}/><p>{Math.min(100,100*Number(stats.directories)/Number(stats.total_directories)).toFixed(2)}% completado</p></>}{stats.last_scan && <p>Última revisión: {new Date(stats.last_scan).toLocaleString('es-ES')}</p>}</section>}
       <form className="search-form" onSubmit={e=>{e.preventDefault();search(keyword.trim(),extension.trim(),1,filters);}}>
         <div className="form-group"><label htmlFor="domain">Dominio indexado</label><input id="domain" value="elhacker.info" readOnly/></div>
         <div className="form-group"><label htmlFor="keyword">Palabra clave</label><input id="keyword" value={keyword} onChange={e=>setKeyword(e.target.value)} minLength={3} maxLength={100} required placeholder="p. ej., skills"/></div>
         <div className="form-group"><label htmlFor="extension">Extensión (opcional)</label><input id="extension" value={extension} onChange={e=>setExtension(e.target.value)} maxLength={12} pattern="[a-zA-Z0-9]*" placeholder="pdf, mp4, zip"/></div>
-        <details><summary>Filtros avanzados</summary>
+        <div className="search-actions"><button type="submit" disabled={loading}>{loading?'Buscando…':'Buscar archivos'}</button><button type="button" className="reset-filters" disabled={loading} onClick={()=>{setExtension('');setFilters({min:'',max:'',from:'',to:'',directory:'',sort:'default'});}}>Limpiar filtros</button></div>
+        <details className="advanced-filters"><summary>Filtros avanzados</summary><div className="filter-grid">
         <div className="form-group"><label htmlFor="min">Tamaño mínimo (MiB)</label><input id="min" name="min" type="number" min="0" step="any" value={filters.min} onChange={change}/></div>
         <div className="form-group"><label htmlFor="max">Tamaño máximo (MiB)</label><input id="max" name="max" type="number" min="0" step="any" value={filters.max} onChange={change}/></div>
         <div className="form-group"><label htmlFor="from">Modificado desde (UTC)</label><input id="from" name="from" type="date" value={filters.from} onChange={change}/></div>
         <div className="form-group"><label htmlFor="to">Modificado hasta (UTC)</label><input id="to" name="to" type="date" value={filters.to} onChange={change}/></div>
         <div className="form-group"><label htmlFor="directory">Ruta (fragmento de URL)</label><input id="directory" name="directory" maxLength={300} value={filters.directory} onChange={change}/></div>
         <div className="form-group"><label htmlFor="sort">Ordenar por</label><select id="sort" name="sort" value={filters.sort} onChange={change}><option value="default">Orden del índice</option><option value="newest">Más recientes</option><option value="oldest">Más antiguos</option><option value="largest">Mayor tamaño</option><option value="smallest">Menor tamaño</option><option value="name">Nombre A-Z</option></select></div>
-        <p>Los filtros de tamaño y fecha excluyen archivos sin esos metadatos.</p>
+        </div><p>Los filtros de tamaño y fecha excluyen archivos sin esos metadatos.</p>
         </details>
-        <button type="submit" disabled={loading}>{loading?'Buscando…':'Buscar archivos'}</button>
         {error && <p className="error-message" role="alert">{error}</p>}
         <p>La indexación puede estar en curso. Solo se muestran archivos ya registrados.</p>
       </form>
