@@ -22,6 +22,7 @@ BEGIN
  WHERE f.active AND d.active AND s.enabled AND s.hostname='elhacker.info'
  AND f.filename_normalized LIKE '%'||replace(replace(replace(q,chr(92),chr(92)||chr(92)),'%',chr(92)||'%'),'_',chr(92)||'_')||'%' ESCAPE chr(92)
  AND (coalesce(p_extension,'')='' OR f.extension=p_extension)
+ AND (p_include_unknown IS TRUE OR (f.size_bytes IS NOT NULL AND f.remote_modified IS NOT NULL))
  AND (p_min_bytes IS NULL OR f.size_bytes>=p_min_bytes OR (p_include_unknown AND f.size_bytes IS NULL))
  AND (p_max_bytes IS NULL OR f.size_bytes<=p_max_bytes OR (p_include_unknown AND f.size_bytes IS NULL))
  AND (p_from IS NULL OR f.remote_modified >= (p_from::timestamp AT TIME ZONE 'UTC') OR (p_include_unknown AND f.remote_modified IS NULL))
