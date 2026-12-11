@@ -84,3 +84,19 @@
 @media (max-width: 360px) {
  .filter-grid { grid-template-columns: 1fr; }
 }
+
+/* Compact file explorer */
+.index-stats summary { cursor: pointer; font-weight: 600; }
+.results-grid.compact-results { display: grid; grid-template-columns: minmax(0,1fr); gap: .4rem; }
+.compact-results li { display: grid; grid-template-columns: minmax(0,1fr) 3.5rem 6rem 6.5rem 4.5rem; gap: .6rem; align-items: center; padding: .65rem .8rem; }
+.file-info { min-width: 0; overflow-wrap: anywhere; }
+.compact-results .directory-label { display: block; padding: 0; background: transparent; font-size: .75rem; margin-top: .2rem; }
+.file-meta { font-size: .78rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.copy-link, .pagination button { width: auto; margin: 0; padding: .45rem .65rem; font-size: .78rem; }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; margin: .75rem 0; font-size: .85rem; }
+.copy-status { font-size: .8rem; color: var(--text-muted); }
+.copy-status:empty { display: none; }
+@media(max-width: 1050px) {
+ .compact-results li { grid-template-columns: repeat(3,minmax(0,1fr)) auto; }
+ .compact-results .file-info { grid-column: 1 / -1; }
+}
