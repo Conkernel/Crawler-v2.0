@@ -109,7 +109,18 @@ while(!stopped && cursor<selected.length) {
     const localLinks = links(html,url).filter(h => h.startsWith(url) && h !== url);
     const directLinks = localLinks.filter(h => !h.slice(url.length).replace(/\/$/,'').includes('/'));
     const heading = $('title').text()+' '+$('h1').text();
-    const listing = /index of|directory listing|listado|directorio/i.test(heading) || directLinks.length > 0;
+    const table = $('table#list');
+    const headers = table.find('thead').text();
+    const bodyRows = table.find('tbody tr');
+    const emptyFancyIndex = table.length === 1 &&
+      /File Name/i.test(headers) && /File Size/i.test(headers) && /Date/i.test(headers) &&
+      bodyRows.length === 1 &&
+      bodyRows.find('td.link a[href="../"]').length === 1 &&
+      bodyRows.find('a[href]').length === 1 &&
+      bodyRows.find('td.size').text().trim() === '-' &&
+      bodyRows.find('td.date').text().trim() === '-';
+    const listing = emptyFancyIndex || /index of|directory listing|listado|directorio/i.test(heading) || directLinks.length > 0;
+    if (emptyFancyIndex) console.log('Confirmed empty FancyIndex directory:',url);
     if (!listing) throw new Error('Unrecognized listing: title='+JSON.stringify($('title').text().slice(0,150))+'; anchors='+$('a[href]').length);
     console.log('Listing:',JSON.stringify($('title').text().slice(0,100)),'direct links:',directLinks.length);
     const entries = links(html,url).filter(h => h.startsWith(url) && !h.endsWith('/') && !h.slice(url.length).includes('/'));
