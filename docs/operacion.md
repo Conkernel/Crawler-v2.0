@@ -20,7 +20,7 @@ La búsqueda admite hasta cuatro grupos separados mediante OR, hasta ocho térmi
 - `crawler_reconcile_directory` desactiva entradas ausentes tras una lectura válida. El indexador exige un patrón FancyIndex reconocible para invocarla.
 - Las funciones `SECURITY DEFINER` requieren revisión de propietario, privilegios EXECUTE y acceso a las tablas. La RPC pública de búsqueda puede invocarse a través de la API de datos con un rol que tenga permiso, al margen de la caché y del límite local de Next.js.
 
-La búsqueda exclusivamente por ruta y la coincidencia aproximada con umbral necesitan un contrato de búsqueda adicional. Antes de introducirlo, medir los planes con `EXPLAIN (ANALYZE, BUFFERS)` sobre una base de pruebas y comparar resultados y coste con v4. Publicar una función versionada en una migración independiente facilita volver a v4 sin pérdida de datos.
+La [guía de v5](busqueda-v5.md) describe la activación del nuevo contrato, las pruebas de rendimiento, la revisión de permisos y la migración del estado HTTP.
 
 ## Validación local
 
@@ -38,7 +38,7 @@ En otra terminal, ejecutar `node app/tests/browser.mjs`. Las pruebas de navegado
 
 En Windows, se puede usar Edge instalado estableciendo `$env:PLAYWRIGHT_BROWSER_CHANNEL = 'msedge'` en la terminal de pruebas. GitHub Actions usa el Chromium de Playwright.
 
-El indexador se audita por separado porque instala sus propias dependencias. Los selectores de Cheerio son constantes del código. La reconciliación exige una tabla FancyIndex reconocible y no se ejecuta ante errores HTTP. Los validadores ETag y Last-Modified requerirían persistencia entre ejecuciones y una prueba de que el origen los aplica de manera fiable a sus listados.
+El indexador se audita por separado porque instala sus propias dependencias. Los selectores de Cheerio son constantes del código. La reconciliación exige una tabla FancyIndex reconocible y una respuesta con cuerpo. La persistencia de validadores requiere instalar y habilitar la migración del estado HTTP.
 
 ## Despliegue y recuperación
 

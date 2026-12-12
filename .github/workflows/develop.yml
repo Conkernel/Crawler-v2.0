@@ -17,6 +17,17 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
       AMPLIFY_BACKEND_URL: ''
       AMPLIFY_BACKEND_PUBLISHABLE_KEY: ''
+      NEXT_PUBLIC_CRAWLER_SEARCH_V5: 'false'
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-ci-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,6 +38,20 @@ jobs:
       - name: Sintaxis de módulos
         run: git ls-files -z -- '*.mjs' ':!node_modules/**' | xargs -0 -n1 node --check
       - run: node --test app/tests/search.test.mjs
+      - run: npm install --prefix scripts/indexer --no-save --package-lock=false --no-audit cheerio@1.1.2
+      - run: node --test scripts/indexer/*.test.mjs
+      - name: PostgreSQL aislado
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          for file in sql/tests/fixture.sql sql/crawler-search-v4.sql sql/crawler-search-v5.sql \
+            sql/tests/search-v5.sql sql/crawler-search-v5-grant.sql sql/tests/search-v5-grants.sql \
+            sql/crawler-indexer-http-state.sql sql/crawler-security-review.sql \
+            sql/crawler-search-v5-indexes.sql sql/crawler-search-v5-explain.sql \
+            sql/crawler-search-v5-indexes.down.sql sql/crawler-search-v5.down.sql sql/crawler-indexer-http-state.down.sql; do
+            echo "$file"
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres < "$file"
+          done
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - name: API local e interfaz
@@ -38,6 +63,7 @@ jobs:
             sleep 1
           done
           test "$(curl -sS -o /dev/null -w '%{http_code}' 'http://127.0.0.1:3000/api/search?q=java&page=101')" = 400
+          test "$(curl -sS -o /dev/null -w '%{http_code}' 'http://127.0.0.1:3000/api/search?q=java&scope=both')" = 400
           test "$(curl -sS -o /dev/null -w '%{http_code}' 'http://127.0.0.1:3000/api/search?q=java')" = 503
           test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3000/api/crawl)" = 410
           node app/tests/browser.mjs

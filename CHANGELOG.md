@@ -2,6 +2,10 @@
 
 ## En desarrollo
 
+- RPC v5 optativa con búsqueda por nombre, ruta o ambos, similitud de trigramas y relevancia por grupo.
+- Validadores HTTP persistentes y métricas acumuladas del indexador mediante migración optativa.
+- Pruebas SQL en PostgreSQL aislado, pruebas del indexador y procedimientos de activación y rollback.
+
 - Favoritos locales con filtro por texto y extensión y exportación JSON, CSV y TXT.
 - Búsquedas guardadas editables, enlaces con filtros validados y preferencias de tema y orden.
 - Resaltado de varios términos positivos y foco visible en controles de teclado.
