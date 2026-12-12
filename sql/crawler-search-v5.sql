@@ -6,7 +6,7 @@ CREATE OR REPLACE FUNCTION public.crawler_search_v5(
  p_directory text DEFAULT '', p_sort text DEFAULT 'default', p_include_unknown boolean DEFAULT false, p_groups jsonb DEFAULT NULL,
  p_scope text DEFAULT 'name', p_fuzzy boolean DEFAULT false)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog
-SET pg_trgm.word_similarity_threshold=0.6 AS $$
+AS $$
 DECLARE q text; result jsonb; groups jsonb; g jsonb; t jsonb; token_text text; positives integer;
 BEGIN
  q:=lower(public.unaccent(trim(coalesce(p_query,''))));

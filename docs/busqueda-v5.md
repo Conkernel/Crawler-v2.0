@@ -36,3 +36,7 @@ Para volver a v4, reconstruir con la variable de v5 desactivada y verificar que 
 ## Empaquetado local
 
 Con el entorno libre de credenciales de producción, ejecutar `npm.cmd ci` y `npx.cmd --yes @aws-amplifygen3/adapter-nextjs` en PowerShell desde la raíz. El adaptador debe generar `.amplify/deployment-manifest.json` y `.amplify/compute/default`. La CI prueba las migraciones y sus reversiones en un contenedor PostgreSQL con datos sintéticos.
+
+## Compatibilidad con Amplify Gen 3
+
+Amplify restringe SET pg_trgm.word_similarity_threshold dentro de la definicion de funciones. La migracion utiliza el umbral efectivo del servidor, comprobado en produccion con un valor de 0.6.
