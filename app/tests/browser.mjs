@@ -56,9 +56,17 @@ try {
     await page.getByLabel('Nombre de la búsqueda').fill('Curso');
     await page.getByRole('button', { name: 'Guardar búsqueda', exact: true }).click();
     await page.getByText('Preferencias', { exact: true }).click();
+    const row = page.locator('.compact-results li').first();
+    const compactHeight = (await row.boundingBox()).height;
+    if (width === 1440) assert.ok(compactHeight <= 75, 'Desktop compact row too tall: ' + compactHeight);
+    await page.getByLabel('Densidad de resultados').selectOption('wide');
+    await page.waitForFunction(() => document.querySelector('.app-container').dataset.density === 'wide');
+    assert.ok((await row.boundingBox()).height > compactHeight);
+    await page.waitForFunction(() => localStorage.getItem('crawler-density') === '"wide"');
     await page.getByLabel('Tema', { exact: true }).selectOption('dark');
     await page.waitForFunction(() => localStorage.getItem('crawler-theme') === '"dark"');
     await page.reload();
+    await page.waitForFunction(() => document.querySelector('.app-container').dataset.density === 'wide');
     await page.getByRole('button', { name: 'Favoritos', exact: true }).click();
     await page.getByLabel('Buscar favoritos').fill('Linux');
     await page.getByRole('link', { name: file.filename }).waitFor();
