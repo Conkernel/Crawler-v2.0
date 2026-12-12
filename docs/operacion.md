@@ -36,6 +36,10 @@ npm.cmd run start -- --hostname 127.0.0.1
 
 En otra terminal, ejecutar `node app/tests/browser.mjs`. Las pruebas de navegador interceptan las peticiones del backend y bloquean solicitudes fuera de localhost. Dejar las credenciales de producción fuera del entorno local y de los trabajos de develop.
 
+En Windows, se puede usar Edge instalado estableciendo `$env:PLAYWRIGHT_BROWSER_CHANNEL = 'msedge'` en la terminal de pruebas. GitHub Actions usa el Chromium de Playwright.
+
+El indexador se audita por separado porque instala sus propias dependencias. Los selectores de Cheerio son constantes del código. La reconciliación exige una tabla FancyIndex reconocible y no se ejecuta ante errores HTTP. Los validadores ETag y Last-Modified requerirían persistencia entre ejecuciones y una prueba de que el origen los aplica de manera fiable a sus listados.
+
 ## Despliegue y recuperación
 
 1. Verificar los checks de develop y la configuración de Amplify Gen 3, incluida la rama conectada y el directorio de salida de `amplify.jsonc`.

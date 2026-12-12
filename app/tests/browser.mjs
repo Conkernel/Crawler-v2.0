@@ -7,7 +7,7 @@ const file = {
   directory: 'https://elhacker.info/cursos/', extension: 'pdf', size_bytes: 4096,
   remote_modified: '2025-01-02T00:00:00Z',
 };
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_BROWSER_CHANNEL });
 try {
   for (const width of [390, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
