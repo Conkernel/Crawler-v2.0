@@ -4,7 +4,7 @@ export const defaultFilters = Object.freeze({ min: '', max: '', from: '', to: ''
 const sorts = new Set(['default', 'newest', 'oldest', 'largest', 'smallest', 'name', 'relevance']);
 const bytes = value => value === '' ? null : Math.round(Number(value) * 1048576);
 const validSize = value => value === '' || (/^\d+(?:\.\d+)?$/.test(value) && Number.isSafeInteger(bytes(value)));
-const validDate = value => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value);
+const validDate = value => !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith('0000') && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value);
 
 export function searchParams(q, extension, page, options) {
   return new URLSearchParams({ q, extension, page: String(page), ...options });
@@ -24,6 +24,7 @@ export function readSearch(params) {
   const options = Object.fromEntries(Object.entries(defaultFilters).map(([key, fallback]) => [key, params.get(key) || fallback]));
   options.directory = options.directory.trim();
   const { min, max, from, to, directory, sort, includeUnknown } = options;
+  if (q.includes('\0') || directory.includes('\0')) throw new Error('La consulta contiene caracteres no válidos.');
   if (!validSize(min) || !validSize(max) || (min && max && bytes(min) > bytes(max)) || !validDate(from) || !validDate(to) || (from && to && from > to) || directory.length > 300 || !sorts.has(sort) || !['true', 'false'].includes(includeUnknown)) {
     throw new Error('Revisa los rangos de tamaño y fecha, la ruta y el criterio de ordenación.');
   }

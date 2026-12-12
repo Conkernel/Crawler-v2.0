@@ -18,7 +18,7 @@ test('a shared search retains the full query and translates filters to RPC argum
   assert.deepEqual(readSearch(searchParams(search.q, search.ext, search.page, search.options)), search);
 });
 
-for (const query of ['q=java&q=linux', 'q=java&page=1e1', 'q=java&page=101', 'q=java&extension=.pdf', 'q=java&from=2025-02-29', 'q=java&min=2&max=1', 'q=java&sort=unknown', 'q=java&includeUnknown=yes', 'q=java+OR+-linux']) {
+for (const query of ['q=java&q=linux', 'q=java&page=1e1', 'q=java&page=101', 'q=java&extension=.pdf', 'q=java&from=2025-02-29', 'q=java&from=0000-01-01', 'q=java&directory=%00', 'q=java&min=2&max=1', 'q=java&sort=unknown', 'q=java&includeUnknown=yes', 'q=java+OR+-linux']) {
   test('rejects invalid parameters ' + query, () => {
     assert.throws(() => readSearch(new URLSearchParams(query)));
   });
