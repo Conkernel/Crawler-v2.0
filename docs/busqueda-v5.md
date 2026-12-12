@@ -27,7 +27,7 @@ Ejecutar `sql/crawler-search-v5-explain.sql` en una copia representativa. Sus pr
 
 ## Estado HTTP y rollback
 
-Aplicar `sql/crawler-indexer-http-state.sql` y comprobar que la cuenta del indexador puede consultar y actualizar las columnas nuevas conforme a RLS. Activar después la variable de repositorio `INDEXER_HTTP_STATE=true`. Los validadores se guardan tras una lectura reconocida y operaciones correctas. Un 304 conserva el hash, los archivos y los validadores, actualiza el calendario y cuenta como revisión sin cambios. Se fuerza una lectura completa cuando han pasado siete días desde la última, sujeta a la frecuencia y capacidad de ejecución del indexador.
+Aplicar `sql/crawler-indexer-http-state.sql` y comprobar que la cuenta del indexador puede consultar y actualizar las columnas nuevas conforme a RLS. Activar después la variable de repositorio `INDEXER_HTTP_STATE=true`. Los validadores se guardan tras una lectura reconocida y operaciones correctas. Un 304 conserva el hash, los archivos y los validadores, actualiza el calendario y cuenta como revisión sin cambios. Se programa una lectura completa como máximo a los 21 días, sujeta a la frecuencia y capacidad de ejecución del indexador. Con reconciliación habilitada, la primera revisión tras un cambio recupera el cuerpo para confirmar ausencias.
 
 Los contadores acumulados y la fecha del último cambio quedan en `crawler_directories`. Los resúmenes de GitHub Actions registran por ejecución cuántos directorios cambiaron, permanecieron iguales o devolvieron 304. El uso del almacenamiento se comprueba al inicio y antes de operaciones que pueden ampliar el índice. Las comprobaciones simultáneas comparten llamada y se mantiene el umbral de 800 MiB.
 

@@ -30,18 +30,19 @@ test('an empty recognized index supplies an empty set for the SQL safety guard',
   assert.equal(shouldReconcile(true, listing), true);
 });
 
-test('304 preserves the last full scan and validators and schedules a full check within seven days', () => {
+test('304 preserves validators and schedules a full check within 21 days', () => {
   const previous = {
     last_scanned: '2025-01-01T00:00:00Z', http_full_scan: '2025-01-01T00:00:00Z',
     http_etag: '"tag"', http_last_modified: 'Wed, 01 Jan 2025 00:00:00 GMT',
     review_days: 4, changed_scans: 2, unchanged_scans: 4, last_changed_at: '2025-01-01T00:00:00Z',
   };
-  assert.deepEqual(conditionalHeaders(previous, Date.parse('2025-01-07')), {
+  assert.deepEqual(conditionalHeaders(previous, Date.parse('2025-01-20')), {
     'If-None-Match': '"tag"', 'If-Modified-Since': previous.http_last_modified,
   });
-  assert.deepEqual(conditionalHeaders(previous, Date.parse('2025-01-08')), {});
-  const { base, history } = observation(previous, 'not-modified', '2025-01-07T00:00:00Z');
-  assert.equal(base.next_scan, '2025-01-08T00:00:00.000Z');
+  assert.deepEqual(conditionalHeaders(previous, Date.parse('2025-01-22')), {});
+  assert.deepEqual(conditionalHeaders(previous, Date.parse('2025-01-02'), true), {});
+  const { base, history } = observation(previous, 'not-modified', '2025-01-20T00:00:00Z');
+  assert.equal(base.next_scan, '2025-01-22T00:00:00.000Z');
   assert.equal(history.changed_scans, 2);
   assert.equal(history.unchanged_scans, 5);
   assert.ok(!('http_full_scan' in history));

@@ -1,8 +1,11 @@
 const day = 86_400_000;
+const fullScanInterval = 21 * day;
 
-export function conditionalHeaders(previous, now = Date.now()) {
-  const age = now - Date.parse(previous?.http_full_scan);
-  if (!previous?.last_scanned || !(age >= 0 && age < 7 * day)) return {};
+export function conditionalHeaders(previous, now = Date.now(), confirmChanges = false) {
+  const lastFullScan = Date.parse(previous?.http_full_scan);
+  const age = now - lastFullScan;
+  if (!previous?.last_scanned || !(age >= 0 && age < fullScanInterval)) return {};
+  if (confirmChanges && lastFullScan === Date.parse(previous.last_changed_at)) return {};
   const headers = {};
   if (previous.http_etag) headers['If-None-Match'] = previous.http_etag;
   if (previous.http_last_modified) headers['If-Modified-Since'] = previous.http_last_modified;
@@ -20,7 +23,7 @@ export function review(previous, unchanged, now) {
 export function observation(previous, outcome, now, validators = {}) {
   const calendar = review(previous, outcome !== 'changed', now);
   if (outcome === 'not-modified') {
-    calendar.next = new Date(Math.min(Date.parse(calendar.next), Date.parse(previous.http_full_scan) + 7 * day)).toISOString();
+    calendar.next = new Date(Math.min(Date.parse(calendar.next), Date.parse(previous.http_full_scan) + fullScanInterval)).toISOString();
   }
   const base = { last_scanned: now, next_scan: calendar.next, error_count: 0, last_error: null };
   const history = {

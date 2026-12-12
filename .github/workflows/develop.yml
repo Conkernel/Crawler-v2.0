@@ -46,6 +46,7 @@ jobs:
         run: |
           for file in sql/tests/fixture.sql sql/crawler-search-v4.sql sql/crawler-search-v5.sql \
             sql/tests/search-v5.sql sql/crawler-search-v5-grant.sql sql/tests/search-v5-grants.sql \
+            sql/crawler-reconcile.sql sql/tests/reconcile.sql \
             sql/crawler-indexer-http-state.sql sql/crawler-security-review.sql \
             sql/crawler-search-v5-indexes.sql sql/crawler-search-v5-explain.sql \
             sql/crawler-search-v5-indexes.down.sql sql/crawler-search-v5.down.sql sql/crawler-indexer-http-state.down.sql; do

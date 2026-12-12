@@ -118,7 +118,8 @@ while(!stopped && cursor<selected.length) {
   let stage='fetch';
   try {
     const previous = known.get(url);
-    const response = await get(url, robots, persistentState ? conditionalHeaders(previous) : {});
+    const conditional = persistentState ? conditionalHeaders(previous, Date.now(), reconcileEnabled) : {};
+    const response = await get(url, robots, conditional);
     const now = new Date().toISOString();
     if (response.notModified) {
       stage = 'database';
