@@ -30,6 +30,7 @@ jobs:
       - name: Index pending or due directories
         env:
           INDEXER_RECONCILE: ${{ vars.INDEXER_RECONCILE }}
+          INDEXER_HTTP_STATE: ${{ vars.INDEXER_HTTP_STATE }}
           INDEXER_MODE: ${{ github.event_name == 'schedule' && 'maintenance' || inputs.mode || 'initial' }}
           AMPLIFY_BACKEND_URL: ${{ secrets.AMPLIFY_BACKEND_URL }}
           AMPLIFY_BACKEND_PUBLISHABLE_KEY: ${{ secrets.AMPLIFY_BACKEND_PUBLISHABLE_KEY }}
