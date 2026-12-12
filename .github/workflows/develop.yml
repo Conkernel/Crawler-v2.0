@@ -1,0 +1,44 @@
+name: Validación de develop
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+permissions:
+  contents: read
+concurrency:
+  group: develop-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      AMPLIFY_BACKEND_URL: ''
+      AMPLIFY_BACKEND_PUBLISHABLE_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Sintaxis de módulos
+        run: git ls-files -z -- '*.mjs' ':!node_modules/**' | xargs -0 -n1 node --check
+      - run: node --test app/tests/search.test.mjs
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: API local e interfaz
+        run: |
+          npm run start -- --hostname 127.0.0.1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl -fsS http://127.0.0.1:3000/api/health; then break; fi
+            sleep 1
+          done
+          test "$(curl -sS -o /dev/null -w '%{http_code}' 'http://127.0.0.1:3000/api/search?q=java&page=101')" = 400
+          test "$(curl -sS -o /dev/null -w '%{http_code}' 'http://127.0.0.1:3000/api/search?q=java')" = 503
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:3000/api/crawl)" = 410
+          node app/tests/browser.mjs
+      - run: npm audit --audit-level=high

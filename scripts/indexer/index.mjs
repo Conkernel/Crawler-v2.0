@@ -2,10 +2,12 @@ import { createClient } from '@aws-amplifygen3/backend-client-js';
 import { load } from 'cheerio';
 import robotsParser from 'robots-parser';
 import { createHash } from 'node:crypto';
+import { appendFile } from 'node:fs/promises';
 
 const origin = 'https://elhacker.info';
 const agent = 'CrawlerIndexer';
 const limit = 1000;
+const dayMs = 86_400_000;
 const mode = process.env.INDEXER_MODE || 'initial';
 const maintenance = mode === 'maintenance';
 let stopped = false;
@@ -38,14 +40,13 @@ async function get(url, robots, max = 5 * 1024 * 1024) {
     } catch (e) {
       if (e.fatal) stopped = true;
       if (e.fatal || e.notFound || attempt === 2) throw e;
-      await sleep(1000 * (attempt + 1));
+      await sleep(1000 * 2 ** attempt + Math.floor(Math.random() * 250));
     }
   }
 }
-function links(html, base) {
-  const $ = load(html);
+function links($, base, selector = 'a[href]') {
   const out = new Set();
-  $('a[href]').each((_, a) => {
+  $(selector).each((_, a) => {
     try {
       const u = new URL($(a).attr('href'), base);
       if (u.origin === origin && !u.search && !u.hash && !u.username && !u.password) out.add(u.href);
@@ -74,13 +75,19 @@ function checked(result) {
   if (result.error) throw new Error(result.error.message);
   return result.data;
 }
+function nextReview(previous, unchanged, now) {
+  const previousDays = (Date.parse(previous?.next_scan) - Date.parse(previous?.last_scanned)) / dayMs;
+  const days = unchanged ? Math.min(7, Math.max(2, Math.ceil(previousDays * 2) || 7))
+    : previous?.last_scanned ? 1 : 7;
+  return new Date(Date.parse(now) + days * dayMs).toISOString();
+}
 const db = createClient(process.env.AMPLIFY_BACKEND_URL, process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY);
 checked(await db.auth.signIn.email({email:process.env.INDEXER_EMAIL,password:process.env.INDEXER_PASSWORD}));
 const [domain] = checked(await db.from('crawler_domains').select('id,base_url,sitemap_url').eq('hostname','elhacker.info').eq('enabled',true));
 if (!domain || domain.base_url !== origin+'/' || domain.sitemap_url !== origin+'/descargas.html') throw new Error('Unexpected domain configuration');
 const robots = robotsParser(origin+'/robots.txt', await get(origin+'/robots.txt'));
 const map = await get(domain.sitemap_url, robots);
-let dirs = links(map, domain.sitemap_url).filter(u => u.endsWith('/') && robots.isAllowed(u,agent) !== false).sort();
+let dirs = links(load(map), domain.sitemap_url).filter(u => u.endsWith('/') && robots.isAllowed(u,agent) !== false).sort();
 console.log('Allowed directories discovered:',dirs.length);
 if (!dirs.length) throw new Error('No directories found');
 // Storage RPC must be installed before running the expanded indexer.
@@ -125,7 +132,7 @@ while(!stopped && cursor<selected.length) {
     await storage();
     const html = await get(url,robots);
     const $ = load(html);
-    const localLinks = links(html,url).filter(h => h.startsWith(url) && h !== url);
+    const localLinks = links($,url).filter(h => h.startsWith(url) && h !== url);
     const directLinks = localLinks.filter(h => !h.slice(url.length).replace(/\/$/,'').includes('/'));
     const heading = $('title').text()+' '+$('h1').text();
     const table = $('table#list');
@@ -139,11 +146,23 @@ while(!stopped && cursor<selected.length) {
       bodyRows.find('td.size').text().trim() === '-' &&
       bodyRows.find('td.date').text().trim() === '-';
     const coursePage = $('video#video[src]').length === 1 && $('nav#navContainer ul#nav').length === 1 && $('script[src="media/js/course.json.js"]').length === 1;
-    const listing = coursePage || emptyFancyIndex || /index of|directory listing|listado|directorio/i.test(heading) || directLinks.length > 0;
+    const directLinkSet = new Set(directLinks);
+    const tableLinks = links($, url, 'table#list tbody td.link a[href]');
+    const fancyIndex = table.length === 1 && /File Name/i.test(headers) && /File Size/i.test(headers) && /Date/i.test(headers) &&
+      bodyRows.length > 0 && bodyRows.toArray().every(row => {
+        const anchor = $(row).find('td.link a[href]');
+        if (anchor.length !== 1) return false;
+        const href = anchor.attr('href');
+        if (href === '../') return true;
+        try { return directLinkSet.has(new URL(href, url).href); }
+        catch { return false; }
+      });
+    const listing = coursePage || emptyFancyIndex || fancyIndex || /index of|directory listing|listado|directorio/i.test(heading) || directLinks.length > 0;
+    const canReconcile = fancyIndex && (emptyFancyIndex || tableLinks.some(link => directLinkSet.has(link) && !link.endsWith('/')));
     if (emptyFancyIndex) console.log('Confirmed empty FancyIndex directory:',url);
     if (!listing) throw new Error('Unrecognized listing: title='+JSON.stringify($('title').text().slice(0,150))+'; anchors='+$('a[href]').length);
     console.log('Listing:',JSON.stringify($('title').text().slice(0,100)),'direct links:',directLinks.length);
-    const entries = links(html,url).filter(h => h.startsWith(url) && !h.endsWith('/') && !h.slice(url.length).includes('/'));
+    const entries = directLinks.filter(h => !h.endsWith('/'));
     const children = new Set(directLinks.filter(h=>h.endsWith('/')));
     if(coursePage) {
       // Discover only directories explicitly referenced by the HTML.
@@ -183,8 +202,8 @@ while(!stopped && cursor<selected.length) {
     const hash=createHash('sha256').update(JSON.stringify(entries.sort().map(h=>[h,metadata.get(h)||null]))).digest('hex');
     const previous=known.get(url);
     if(previous?.last_scanned && previous.content_hash===hash) {
-      await reconcile(previous.id,entries);
-      checked(await db.from('crawler_directories').update({last_scanned:now,next_scan:new Date(Date.now()+7*86400000).toISOString(),error_count:0,last_error:null}).eq('id',previous.id));
+      if (canReconcile) await reconcile(previous.id,entries);
+      checked(await db.from('crawler_directories').update({last_scanned:now,next_scan:nextReview(previous,true,now),error_count:0,last_error:null}).eq('id',previous.id));
       scanned++; console.log('UNCHANGED',url); continue;
     }
     const [dir] = checked(await db.from('crawler_directories').upsert({domain_id:domain.id,url,active:true},{onConflict:'url'}).select('id'));
@@ -198,8 +217,8 @@ while(!stopped && cursor<selected.length) {
       await storage();
       checked(await db.from('crawler_files').upsert(rows.slice(i,i+100),{onConflict:'url'}));
     }
-    await reconcile(dir.id,entries);
-    checked(await db.from('crawler_directories').update({last_scanned:now,next_scan:new Date(Date.now()+7*86400000).toISOString(),file_count:rows.length,content_hash:hash,error_count:0,last_error:null}).eq('id',dir.id));
+    if (canReconcile) await reconcile(dir.id,entries);
+    checked(await db.from('crawler_directories').update({last_scanned:now,next_scan:nextReview(previous,false,now),file_count:rows.length,content_hash:hash,error_count:0,last_error:null}).eq('id',dir.id));
     scanned++; files+=rows.length;
     console.log('OK',url,rows.length);
   } catch(e) {
@@ -213,5 +232,10 @@ while(!stopped && cursor<selected.length) {
 }
 }
 await Promise.all(Array.from({length:5},()=>worker()));
-console.log(JSON.stringify({selected:selected.length,scanned,files,errors,notFound,stopped}));
+const report = { selected: selected.length, scanned, files, errors, notFound, stopped };
+console.log(JSON.stringify(report));
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const rows = Object.entries(report).map(([field, value]) => `| ${field} | ${value} |`).join('\n');
+  await appendFile(process.env.GITHUB_STEP_SUMMARY, '## Indexación\n\n| Métrica | Valor |\n|---|---|\n' + rows + '\n');
+}
 if(stopped || (selected.length>0 && scanned===0 && errors>0)) process.exitCode=1;
