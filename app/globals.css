@@ -155,3 +155,9 @@
  .results-grid.compact-results li { gap: .35rem; }
  .compact-results .favorite-toggle { width: 36px; height: 36px; }
 }
+
+/* Preserve density differences on narrow screens, including wrapped metadata. */
+@media (max-width: 1050px) {
+ .app-container[data-density="normal"] .compact-results li { row-gap: .6rem; padding-block: .8rem; }
+ .app-container[data-density="wide"] .compact-results li { row-gap: .9rem; padding-block: 1.25rem; }
+}

@@ -61,7 +61,7 @@ try {
     if (width === 1440) assert.ok(compactHeight <= 75, 'Desktop compact row too tall: ' + compactHeight);
     await page.getByLabel('Densidad de resultados').selectOption('wide');
     await page.waitForFunction(() => document.querySelector('.app-container').dataset.density === 'wide');
-    assert.ok((await row.boundingBox()).height > compactHeight);
+    await page.waitForFunction(height => document.querySelector('.compact-results li').getBoundingClientRect().height > height, compactHeight);
     await page.waitForFunction(() => localStorage.getItem('crawler-density') === '"wide"');
     await page.getByLabel('Tema', { exact: true }).selectOption('dark');
     await page.waitForFunction(() => localStorage.getItem('crawler-theme') === '"dark"');
