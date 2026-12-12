@@ -1,6 +1,6 @@
 import { parseSearch } from './search-syntax.mjs';
 
-export const defaultFilters = Object.freeze({ min: '', max: '', from: '', to: '', directory: '', sort: 'default', includeUnknown: 'true' });
+export const defaultFilters = Object.freeze({ min: '', max: '', from: '', to: '', directory: '', sort: 'default', includeUnknown: 'true', scope: 'name', fuzzy: 'false' });
 const sorts = new Set(['default', 'newest', 'oldest', 'largest', 'smallest', 'name', 'relevance']);
 const bytes = value => value === '' ? null : Math.round(Number(value) * 1048576);
 const validSize = value => value === '' || (/^\d+(?:\.\d+)?$/.test(value) && Number.isSafeInteger(bytes(value)));
@@ -24,6 +24,7 @@ export function readSearch(params) {
   const options = Object.fromEntries(Object.entries(defaultFilters).map(([key, fallback]) => [key, params.get(key) || fallback]));
   options.directory = options.directory.trim();
   const { min, max, from, to, directory, sort, includeUnknown } = options;
+  if (!['name', 'path', 'both'].includes(options.scope) || !['true', 'false'].includes(options.fuzzy)) throw new Error('Modalidad de búsqueda no válida.');
   if (q.includes('\0') || directory.includes('\0')) throw new Error('La consulta contiene caracteres no válidos.');
   if (!validSize(min) || !validSize(max) || (min && max && bytes(min) > bytes(max)) || !validDate(from) || !validDate(to) || (from && to && from > to) || directory.length > 300 || !sorts.has(sort) || !['true', 'false'].includes(includeUnknown)) {
     throw new Error('Revisa los rangos de tamaño y fecha, la ruta y el criterio de ordenación.');

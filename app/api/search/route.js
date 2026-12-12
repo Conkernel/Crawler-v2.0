@@ -1,5 +1,6 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js';
 import { readSearch } from '../../search-parameters.mjs';
+import { parseSearch } from '../../search-syntax.mjs';
 export const runtime = 'nodejs';
 export const maxDuration = 30;
 export const dynamic = 'force-dynamic';
@@ -12,8 +13,15 @@ const busy = () => json({error:'Demasiadas búsquedas simultáneas. Inténtalo d
 export async function GET(request) {
   if(request.url.length>4096) return json({error:'Consulta demasiado larga.'},{status:414});
   let args;
+  const useV5 = process.env.NEXT_PUBLIC_CRAWLER_SEARCH_V5 === 'true';
   try {
-    ({ args } = readSearch(new URL(request.url).searchParams));
+    const search = readSearch(new URL(request.url).searchParams);
+    args = search.args;
+    const { scope, fuzzy } = search.options;
+    if (!useV5 && (scope !== 'name' || fuzzy === 'true')) {
+      return json({error:'La búsqueda por ruta o aproximada aún no está habilitada.'},{status:400});
+    }
+    if (useV5) args = { ...args, p_groups: parseSearch(search.q, true), p_scope: scope, p_fuzzy: fuzzy === 'true' };
   } catch (error) {
     return json({ error: error.message }, { status: 400 });
   }
@@ -29,7 +37,7 @@ export async function GET(request) {
     const publishable=process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
     if(!url || !publishable) throw new Error('Missing backend configuration');
     const client=createClient(url,publishable);
-    const {data,error}=await client.rpc('crawler_search_v4',args);
+    const {data,error}=await client.rpc(useV5 ? 'crawler_search_v5' : 'crawler_search_v4',args);
     if(error) throw new Error(error.message);
     if(!data || !Array.isArray(data.results)) throw new Error('Invalid search response');
     const result=data;

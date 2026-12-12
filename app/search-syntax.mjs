@@ -1,4 +1,4 @@
-export function parseSearch(input) {
+export function parseSearch(input, preservePhrases = false) {
   const groups=[[]];
   const pattern=/\s*(-?)(?:"([^"]+)"|([^\s"]+))/gy;
   let pos=0;
@@ -13,7 +13,7 @@ export function parseSearch(input) {
     }else{
       const term=(m[2]??m[3]).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
       if(!term.trim()||term==='-')throw new Error('Término vacío.');
-      groups.at(-1).push({text:term,exclude:m[1]==='-'});
+      groups.at(-1).push({ text: term, exclude: m[1] === '-', ...(preservePhrases && m[2] !== undefined ? { phrase: true } : {}) });
     }
     if(groups.length>4||groups.at(-1).length>8)throw new Error('Máximo de cuatro grupos y ocho términos por grupo.');
   }

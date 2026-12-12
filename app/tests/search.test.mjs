@@ -2,6 +2,23 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { indexedLink } from '../browser-state.mjs';
 import { defaultFilters, readSearch, searchParams } from '../search-parameters.mjs';
+import { parseSearch } from '../search-syntax.mjs';
+
+test('v5 mode survives a URL round trip without adding arguments to the v4 RPC', () => {
+  const search = readSearch(new URLSearchParams('q=java&scope=both&fuzzy=true'));
+  assert.equal(search.options.scope, 'both');
+  assert.equal(search.options.fuzzy, 'true');
+  assert.ok(!('p_scope' in search.args));
+  assert.deepEqual(readSearch(searchParams(search.q, search.ext, search.page, search.options)), search);
+  assert.throws(() => readSearch(new URLSearchParams('q=java&scope=other')));
+});
+
+test('v5 distinguishes quoted terms from terms eligible for approximation', () => {
+  assert.deepEqual(parseSearch('"spring" -javascript OR debian', true), [
+    [{ text: 'spring', exclude: false, phrase: true }, { text: 'javascript', exclude: true }],
+    [{ text: 'debian', exclude: false }],
+  ]);
+});
 
 test('a shared search retains the full query and translates filters to RPC arguments', () => {
   const search = readSearch(searchParams('"spring boot" -javascript OR debian', ' PDF, EPUB ', 2, {

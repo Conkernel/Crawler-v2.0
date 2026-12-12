@@ -5,6 +5,7 @@ import { exportFiles, indexedLink, useLocalState } from './browser-state.mjs';
 import { Favorites, SavedSearches } from './local-collections';
 const emptyList = [];
 const initialPreferences = { extension: '', options: defaultFilters };
+const advancedSearch = process.env.NEXT_PUBLIC_CRAWLER_SEARCH_V5 === 'true';
 function readablePath(value) {
   try { return decodeURIComponent(new URL(value).pathname); } catch { return value; }
 }
@@ -62,7 +63,8 @@ export default function HomePage() {
       else {
         try {
           const value = readSearch(searchParams('archivo', preferences.extension ?? '', 1, preferences.options));
-          setExtension(value.ext); setFilters(value.options);
+          setExtension(value.ext);
+          setFilters(advancedSearch ? value.options : { ...value.options, scope: 'name', fuzzy: 'false' });
         } catch { setExtension(''); setFilters(defaultFilters); }
       }
     }
@@ -133,7 +135,7 @@ export default function HomePage() {
         <div className="form-group"><label htmlFor="domain">Dominio indexado</label><input id="domain" value="elhacker.info" readOnly/></div>
         <div className="form-group"><label htmlFor="keyword">Palabra clave</label><input id="keyword" value={keyword} onChange={e=>setKeyword(e.target.value)} minLength={3} maxLength={100} required placeholder="java -javascript"/></div>
         <div className="form-group"><label htmlFor="extension">Extensiones (opcional)</label><input id="extension" value={extension} onChange={e=>setExtension(e.target.value)} maxLength={120} placeholder="pdf, mp4, epub"/></div>
-        <details className="advanced-filters"><summary>Sintaxis de búsqueda</summary><p>java spring: ambas palabras. java -javascript: exclusión. &quot;spring boot&quot;: frase exacta. linux OR debian: cualquiera de las dos (OR en mayúsculas). Se busca en el nombre del archivo.</p></details>
+        <details className="advanced-filters"><summary>Sintaxis de búsqueda</summary><p>java spring: ambas palabras. java -javascript: exclusión. &quot;spring boot&quot;: frase exacta. linux OR debian: cualquiera de las dos (OR en mayúsculas). {advancedSearch ? 'Selecciona los campos en los filtros avanzados.' : 'Se busca en el nombre del archivo.'}</p></details>
         <div className="search-actions"><button type="submit" disabled={loading}>{loading?'Buscando…':'Buscar archivos'}</button><button type="button" className="reset-filters" disabled={loading} onClick={()=>{setExtension('');setFilters(defaultFilters);}}>Limpiar filtros</button></div>
         <details className="advanced-filters"><summary>Preferencias</summary>
           <label htmlFor="theme">Tema</label><select id="theme" value={theme} onChange={event => setTheme(event.target.value)}><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select>
@@ -142,6 +144,10 @@ export default function HomePage() {
         <SavedSearches entries={saved} snapshot={snapshot} apply={applySearch} update={setSaved} />
         {history.length>0 && <details className="search-history"><summary>Historial local</summary><div className="history-items">{history.map(q=><button type="button" key={q} disabled={loading} onClick={()=>setKeyword(q)}>{q}</button>)}</div><button type="button" className="reset-filters" onClick={()=>{setHistory([]);try{localStorage.removeItem('crawler-history');}catch{}}}>Borrar historial</button></details>}
         <details className="advanced-filters"><summary>Filtros avanzados</summary><div className="filter-grid">
+        {advancedSearch && <>
+          <div className="form-group"><label htmlFor="scope">Buscar en</label><select id="scope" name="scope" value={filters.scope} onChange={change}><option value="name">Nombre del archivo</option><option value="path">Ruta de la carpeta</option><option value="both">Nombre y ruta</option></select></div>
+          <div className="form-group"><label htmlFor="fuzzy">Coincidencia aproximada</label><select id="fuzzy" name="fuzzy" value={filters.fuzzy} onChange={change}><option value="false">Desactivada</option><option value="true">Activada</option></select></div>
+        </>}
         <div className="form-group"><label htmlFor="min">Tamaño mínimo (MiB)</label><input id="min" name="min" type="number" min="0" step="any" value={filters.min} onChange={change}/></div>
         <div className="form-group"><label htmlFor="max">Tamaño máximo (MiB)</label><input id="max" name="max" type="number" min="0" step="any" value={filters.max} onChange={change}/></div>
         <div className="form-group"><label htmlFor="from">Modificado desde (UTC)</label><input id="from" name="from" type="date" value={filters.from} onChange={change}/></div>
