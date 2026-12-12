@@ -3,3 +3,9 @@ node_modules/
 .amplify/
 .amplify-hosting/
 npm-debug.log*
+.env
+.env.*
+!.env.example
+.secrets/
+playwright-report/
+test-results/
