@@ -161,3 +161,25 @@
  .app-container[data-density="normal"] .compact-results li { row-gap: .6rem; padding-block: .8rem; }
  .app-container[data-density="wide"] .compact-results li { row-gap: .9rem; padding-block: 1.25rem; }
 }
+
+/* Theme-aware result surfaces and accessible foregrounds. */
+:root {
+ --card-bg: light-dark(#ffffff, #1b2940);
+ --accent-text: light-dark(#4338ca, #c7d2fe);
+ --button-bg: light-dark(#4338ca, #4338ca);
+ --button-hover: light-dark(#3730a3, #4f46e5);
+ --soft-bg: light-dark(#e0e7ff, #303d60);
+}
+.results-grid li { background: var(--card-bg); }
+.results-grid span { background: light-dark(#f1f5f9, #26354d); }
+.compact-results .directory-label, .compact-results span.file-meta { background: transparent; }
+.results-grid a:hover, .brand .highlight { color: var(--accent-text); }
+.badge { background: var(--soft-bg); color: var(--accent-text); }
+button { background: var(--button-bg); color: #fff; }
+button:hover { background: var(--button-hover); }
+.pagination button, .result-tools button { color: #fff; }
+.result-columns button { background: transparent; color: var(--text-main); }
+.result-columns button:hover { background: var(--soft-bg); }
+.cancel-button, .search-actions .reset-filters { background: var(--bg-main); color: var(--text-main); }
+.cancel-button:hover, .search-actions .reset-filters:hover { background: var(--soft-bg); }
+:focus-visible { outline-color: var(--accent-text); }
