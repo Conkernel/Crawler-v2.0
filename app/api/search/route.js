@@ -7,7 +7,12 @@ export const dynamic = 'force-dynamic';
 const json=(data,init={})=>Response.json(data,{...init,headers:{'Cache-Control':'no-store',...init.headers}});
 const cache = new Map();
 const pending = new Map();
-const MAX_PENDING = 8;
+const MAX_PENDING = 4;
+const MAX_FUZZY_PENDING = 1;
+let fuzzyPending = 0;
+const admission = [];
+const WINDOW_MS = 60000;
+const MAX_NEW_SEARCHES = 120;
 const CACHE_TTL = 120000;
 const busy = () => json({error:'Demasiadas búsquedas simultáneas. Inténtalo de nuevo en unos segundos.'},{status:429,headers:{'Retry-After':'5','Cache-Control':'no-store'}});
 export async function GET(request) {
@@ -31,7 +36,12 @@ export async function GET(request) {
   try {
     const existing=pending.get(key);
     if(existing) return json(await existing);
-    if(pending.size>=MAX_PENDING) return busy();
+    if(pending.size>=MAX_PENDING || (args.p_fuzzy && fuzzyPending>=MAX_FUZZY_PENDING)) return busy();
+    const now=Date.now();
+    while(admission.length && admission[0]<=now-WINDOW_MS) admission.shift();
+    if(admission.length>=MAX_NEW_SEARCHES) return busy();
+    admission.push(now);
+    if(args.p_fuzzy) fuzzyPending++;
     const task=(async()=>{
     const url=process.env.AMPLIFY_BACKEND_URL;
     const publishable=process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
@@ -47,7 +57,7 @@ export async function GET(request) {
     })();
     pending.set(key,task);
     try { return json(await task); }
-    finally { pending.delete(key); }
+    finally { pending.delete(key); if(args.p_fuzzy) fuzzyPending--; }
   } catch {
     console.error('Indexed search backend unavailable');
     return json({error:'La búsqueda indexada no está disponible temporalmente.'},{status:503});
