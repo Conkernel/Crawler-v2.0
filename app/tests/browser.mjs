@@ -13,6 +13,21 @@ try {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(() => {
+      const downloads = new Map();
+      const createObjectURL = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = blob => {
+        const url = createObjectURL(blob);
+        downloads.set(url, blob);
+        return url;
+      };
+      const click = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () {
+        const blob = downloads.get(this.href);
+        if (!this.download || !blob) return click.call(this);
+        blob.text().then(content => { window.crawlerTestExport = { name: this.download, content }; });
+      };
+    });
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) return route.abort();
@@ -32,11 +47,11 @@ try {
     assert.equal(await favorite.getAttribute('aria-pressed'), 'true');
     await page.getByRole('button', { name: 'Seleccionar todos', exact: true }).click();
     assert.equal(await page.locator('.compact-results input:checked').count(), 1);
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Exportar CSV (1)', exact: true }).click(),
-    ]);
-    assert.equal(download.suggestedFilename(), 'crawler-resultados.csv');
+    await page.getByRole('button', { name: 'Exportar CSV (1)', exact: true }).click();
+    await page.waitForFunction(() => window.crawlerTestExport);
+    const exported = await page.evaluate(() => window.crawlerTestExport);
+    assert.equal(exported.name, 'crawler-resultados.csv');
+    assert.ok(exported.content.includes('"Java Linux.pdf"'));
     await page.getByText('Búsquedas guardadas', { exact: true }).click();
     await page.getByLabel('Nombre de la búsqueda').fill('Curso');
     await page.getByRole('button', { name: 'Guardar búsqueda', exact: true }).click();

@@ -40,6 +40,11 @@ export function exportFiles(items, format, filename = 'crawler-resultados') {
   const link = document.createElement('a');
   link.href = url;
   link.download = filename + '.' + format;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  link.hidden = true;
+  document.body.append(link);
+  try { link.click(); }
+  finally {
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }
 }
