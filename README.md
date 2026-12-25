@@ -1,22 +1,34 @@
-# CrawlerPro
+# CrawlerPro — Indexación y búsqueda de archivos
 
-Aplicación Next.js para buscar archivos de elhacker.info en un índice PostgreSQL. GitHub Actions ejecuta el indexador por separado. La interfaz conserva favoritos, búsquedas guardadas y preferencias en el navegador.
+Aplicación Next.js para buscar archivos de elhacker.info en un índice PostgreSQL. Proyecto personal centrado en la automatización del despliegue, la operación de servicios, la monitorización y las pruebas de infraestructura.
 
-Consulta la [guía de operación](docs/operacion.md) para el contrato de la API, las funciones SQL, las pruebas aisladas y la recuperación, y el [registro de cambios](CHANGELOG.md) para el detalle de cada versión.
+[![Producción](https://github.com/Conkernel/Crawler-v2.0/actions/workflows/production-tests.yml/badge.svg)](https://github.com/Conkernel/Crawler-v2.0/actions/workflows/production-tests.yml)
+[![Indexador](https://github.com/Conkernel/Crawler-v2.0/actions/workflows/indexer.yml/badge.svg)](https://github.com/Conkernel/Crawler-v2.0/actions/workflows/indexer.yml)
 
-## Despliegue en AWS Amplify Gen 3
+## Arquitectura
 
-El proyecto usa `amplify.jsonc`, el archivo de configuracion de **AWS Amplify Gen 3 → Deployments → New deployment**. La compilacion usa el adaptador oficial de Next.js y publica `.amplify/`.
+- **Aplicación:** Next.js (App Router) y React, desplegada en AWS Amplify Gen 3. API de búsqueda, estadísticas y comprobación de salud. La interfaz almacena favoritos, búsquedas guardadas y preferencias en el navegador.
+- **Datos:** PostgreSQL mediante la API de datos de Amplify. Búsqueda indexada por funciones SQL, con filtros, términos excluidos y paginación. Existe una RPC v5 optativa, documentada en su propia guía.
+- **Indexador:** GitHub Actions ejecuta un proceso Node.js separado de la aplicación. Lee listados de directorio del dominio configurado, respeta robots.txt y reintenta revisiones fallidas.
+- **Operación:** caché y admisión de consultas por instancia, permisos SQL/RLS, gestión separada de credenciales del indexador y procedimientos de recuperación.
 
-Configuracion esperada:
+```mermaid
+flowchart LR
+    A[Navegador] --> B[Next.js / AWS Amplify]
+    B --> C[Data API / PostgreSQL]
+    D[GitHub Actions] --> E[Indexador Node.js]
+    F[Listados de directorio] --> E
+    E --> C
+```
 
-- Instalación: `npm ci`
-- Build: `npx @aws-amplifygen3/adapter-nextjs`
-- Directorio de salida: `.amplify`
+## CI/CD y validación
 
-`amplify.jsonc` contiene estos valores. Confirma los cambios en GitHub y despliega la rama conectada. Si la consola sigue mostrando `dist`, revisa en **Settings → Build settings → Source configuration** que el directorio raiz sea `./` y que la rama use este repositorio.
+- [Validación de develop](.github/workflows/develop.yml): sintaxis, pruebas unitarias, del indexador y SQL sobre PostgreSQL aislado, compilación, Playwright y auditoría de dependencias.
+- [Indexación](.github/workflows/indexer.yml): ejecución programada o manual; dependencias y credenciales separadas.
+- [Pruebas de producción](.github/workflows/production-tests.yml): ejecución programada o manual contra la aplicación desplegada.
+- [Historial de GitHub Actions](https://github.com/Conkernel/Crawler-v2.0/actions) para consultar resultados.
 
-## Ejecucion local
+## Ejecución local
 
 Requiere Node.js 22.12 o posterior y npm 10 o posterior.
 
@@ -25,10 +37,32 @@ npm ci
 npm run dev
 ```
 
-Abre `http://localhost:3000`. La comprobacion de salud esta en `/api/health`.
+Abre `http://localhost:3000`. Endpoint de salud: `/api/health`. Para validar la lógica de búsqueda sin depender de datos de producción:
 
-## Limites y coste
+```bash
+node --test app/tests/search.test.mjs
+npm run build
+```
 
-Las búsquedas consultan el índice a través de `crawler_search_v4`. El indexador lee `descargas.html` y los listados de directorio del dominio configurado, respeta robots.txt y programa reintentos para las revisiones fallidas. El proceso de búsqueda permite cancelar la solicitud desde la interfaz.
+Consulta la guía de operación para pruebas de navegador y arranque local. No utilices credenciales de producción en pruebas locales ni en la rama develop.
 
-La aplicacion puede usar las cuotas del plan gratuito Basic mientras se mantenga dentro de ellas. AWS limita la ejecucion SSR a 60 segundos por peticion y puede pausar el compute al alcanzar cuotas; revisa el consumo y las condiciones actuales de tu cuenta: [precios](https://aws.amazon.com/amplify/pricing/) y [cuotas de Amplify](https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.html).
+## Despliegue en AWS Amplify Gen 3
+
+El archivo [`amplify.jsonc`](amplify.jsonc) configura **AWS Amplify Gen 3 → Deployments → New deployment** mediante el adaptador de Next.js:
+
+- Instalación: `npm ci`
+- Build: `npx @aws-amplifygen3/adapter-nextjs`
+- Directorio de salida: `.amplify`
+
+Verifica la rama conectada y el directorio raíz `./`. Si la consola sigue mostrando `dist`, revisa **Settings → Build settings → Source configuration**. La promoción a master activa el despliegue automático existente; comprueba el identificador de despliegue, el endpoint de salud y una búsqueda. Las migraciones SQL tienen su propio procedimiento de vuelta atrás.
+
+## Límites y coste
+
+Por defecto se utiliza `crawler_search_v4`; v5 puede habilitarse mediante configuración de compilación y migración SQL autorizada. El cliente permite cancelar una solicitud, pero esto no garantiza la cancelación en PostgreSQL. Revisa el consumo, las [cuotas](https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.html) y las [condiciones de precios](https://aws.amazon.com/amplify/pricing/) vigentes de tu cuenta.
+
+## Documentación
+
+- [Operación, API, pruebas y recuperación](docs/operacion.md).
+- [Seguridad y protección de producción](docs/seguridad-produccion.md).
+- [Activación v5 y estado HTTP](docs/busqueda-v5.md).
+- [Registro de cambios](CHANGELOG.md).
